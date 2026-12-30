@@ -550,8 +550,7 @@ const PropertyDetailPage = () => {
                     t('detail.waMessage', {
                       title: property.title,
                       location: locationText,
-                    }),
-                    property.contact_whatsapp
+                    })
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

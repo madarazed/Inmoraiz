@@ -65,7 +65,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": true,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -120,7 +120,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -167,7 +167,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -213,7 +213,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -270,7 +270,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -316,7 +316,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -372,7 +372,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -429,7 +429,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -483,7 +483,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -527,7 +527,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -573,7 +573,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -628,7 +628,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -706,7 +706,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": true,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -758,7 +758,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -811,7 +811,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -859,7 +859,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -920,7 +920,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -968,7 +968,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1022,7 +1022,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1064,7 +1064,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1106,7 +1106,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1154,7 +1154,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1206,7 +1206,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1270,7 +1270,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1320,7 +1320,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1384,7 +1384,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1436,7 +1436,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1482,7 +1482,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1523,7 +1523,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1576,7 +1576,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1629,7 +1629,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1675,7 +1675,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1730,7 +1730,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1775,7 +1775,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1832,7 +1832,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": true,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1883,7 +1883,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1933,7 +1933,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -1981,7 +1981,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2030,7 +2030,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2085,7 +2085,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2133,7 +2133,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2186,7 +2186,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2242,7 +2242,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2287,7 +2287,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2336,7 +2336,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2378,7 +2378,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2421,7 +2421,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2474,7 +2474,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2526,7 +2526,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2573,7 +2573,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2623,7 +2623,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2676,7 +2676,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2728,7 +2728,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2781,7 +2781,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2837,7 +2837,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2886,7 +2886,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -2952,7 +2952,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3003,7 +3003,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3050,7 +3050,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3115,7 +3115,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3157,7 +3157,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3204,7 +3204,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3256,7 +3256,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3307,7 +3307,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3350,7 +3350,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3391,7 +3391,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3433,7 +3433,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3479,7 +3479,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3524,7 +3524,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3572,7 +3572,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3617,7 +3617,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3654,7 +3654,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3697,7 +3697,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3741,7 +3741,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   },
   {
@@ -3778,7 +3778,7 @@ export const MIGRATED_PROPERTIES = [
     "availability": true,
     "featured": false,
     "published": true,
-    "contact_whatsapp": "573223449232",
+    "contact_whatsapp": "573160494262",
     "_source": "migracion"
   }
 ];

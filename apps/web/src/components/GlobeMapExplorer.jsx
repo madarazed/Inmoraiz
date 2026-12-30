@@ -2590,8 +2590,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
                         location:
                           selectedProperty.location_neighborhood || selectedProperty.location_city || '',
                         price: formatFullPrice(selectedProperty.price, selectedProperty.location_country),
-                      }),
-                      selectedProperty.contact_whatsapp
+                      })
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
