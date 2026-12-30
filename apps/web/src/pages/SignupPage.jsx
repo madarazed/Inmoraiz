@@ -151,11 +151,12 @@ const SignupPage = () => {
               variant="outline"
               onClick={handleGoogleSignup}
               disabled={loading || googleLoading}
-              className="w-full rounded-full gap-2.5 h-11 font-semibold border-border hover:bg-muted mb-5"
+              className="w-full rounded-full gap-2.5 h-11 font-semibold border-border hover:bg-muted"
             >
               <GoogleMark />
               <span>{googleLoading ? t('auth.googleLoading') : t('auth.continueGoogle')}</span>
             </Button>
+            <p className="text-xs text-center text-muted-foreground mt-2 mb-5">{t('auth.googleClientHint')}</p>
 
             <div className="mb-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />

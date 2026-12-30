@@ -190,6 +190,7 @@ const LoginPage = () => {
               <GoogleMark />
               <span>{googleLoading ? t('auth.googleLoading') : t('auth.continueGoogle')}</span>
             </Button>
+            <p className="text-xs text-center text-muted-foreground mt-2">{t('auth.googleClientHint')}</p>
 
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
