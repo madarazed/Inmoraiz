@@ -39,7 +39,7 @@ import {
   formatShortPrice,
   formatFullPrice,
 } from '@/lib/geoUtils.js';
-import { getPbFileUrl } from '@/lib/pocketbaseClient.js';
+import { getPropertyImages } from '@/lib/pocketbaseClient.js';
 import { buildWhatsAppLink } from '@/lib/paymentsConfig.js';
 import { useLanguage } from '@/contexts/LanguageContext.jsx';
 import { useTheme } from '@/contexts/ThemeContext.jsx';
@@ -81,8 +81,9 @@ const MAP_CFG = {
 };
 
 function getPropertyImage(property) {
-  if (property?.images && property.images.length > 0) {
-    return getPbFileUrl(property, property.images[0], { thumb: '400x300' });
+  const imgs = getPropertyImages(property, { thumb: '400x300' });
+  if (imgs.length > 0) {
+    return imgs[0];
   }
   return property?._photoUrl || FALLBACK_IMAGE;
 }

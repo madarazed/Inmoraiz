@@ -116,3 +116,37 @@ Solo cuando decidas habilitar cobros por publicación:
    - La pestaña «Pagos» reaparece en `/admin` y `/success` muestra el importe verificado.
 6. En producción, asegura `PB_ALLOW_LOCAL_ADMIN` ausente o `false`, `CORS_ORIGIN` exacto y
    credenciales rotadas si alguna vez se compartieron.
+
+## 7. Roles, siembra de catálogo, Google OAuth 2.0 y VPS Hostinger
+
+### Sembrar las 75 propiedades en PocketBase (para poder editarlas desde `/admin`)
+Con PocketBase corriendo y el archivo `.env` configurado con `PB_SUPERUSER_EMAIL` y `PB_SUPERUSER_PASSWORD`:
+
+```powershell
+npm run seed:properties
+```
+
+Es idempotente (si ya existen, las omite). Al migrar, además se asegura la cuenta `superadmin` en la colección `users` usando `PB_OWNER_EMAIL`/`PB_OWNER_PASSWORD` (o `PB_SUPERUSER_EMAIL`/`PB_SUPERUSER_PASSWORD`).
+
+### Habilitar "Continuar con Google" (Google Cloud Console + PocketBase)
+1. Entra a **Google Cloud Console** (`APIs & Services -> Credentials -> Create Credentials -> OAuth client ID -> Web application`).
+2. En **Authorized JavaScript origins**, agrega:
+   - `http://localhost:3000` (local)
+   - `https://TU_DOMINIO_VERCEL.vercel.app` (y tu dominio final)
+3. En **Authorized redirect URIs**, agrega:
+   - `http://localhost:8090/api/oauth2-redirect` (local)
+   - `https://TU_SUBDOMINIO_PB/api/oauth2-redirect` (en tu VPS Hostinger)
+4. Copia el `Client ID` y `Client Secret` en `.env`:
+   - `GOOGLE_OAUTH_CLIENT_ID=...`
+   - `GOOGLE_OAUTH_CLIENT_SECRET=...`
+5. Al reiniciar PocketBase, el hook `security-rules.pb.js` activa automáticamente Google OAuth2 en la colección `users`. Todo usuario registrado con Google entra con rol `user` (usuario final).
+
+### Conectar PocketBase en tu VPS Hostinger con Vercel
+1. Sube `apps/pocketbase/` (con el binario Linux `./pocketbase`, `pb_migrations/`, `pb_hooks/` y `pb_data/`) al VPS de Hostinger.
+2. Ejecuta PocketBase detrás de Nginx/Caddy con HTTPS en un subdominio (ej. `https://pb.tudominio.com`) como servicio `systemd`.
+3. En **Vercel -> Project Settings -> Environment Variables**, agrega:
+   - `VITE_PB_URL=https://pb.tudominio.com`
+   - `VITE_WHATSAPP_NUMBER=573160494262`
+   - `VITE_PAYMENTS_ENABLED=false`
+4. Redespliega en Vercel para que los inicios de sesión, Google OAuth, panel de Super Admin (`/admin`), vendedores (`/seller`) y edición de propiedades funcionen en vivo.
+

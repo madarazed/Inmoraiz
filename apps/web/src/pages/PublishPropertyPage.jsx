@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import { motion } from 'framer-motion';
-import { Upload, Home, CreditCard, CheckCircle2, MapPin, X } from 'lucide-react';
+import { Upload, Home, CreditCard, CheckCircle2, MapPin, X, Clock } from 'lucide-react';
 import pb, { getPbFileUrl } from '@/lib/pocketbaseClient.js';
 import apiServerClient from '@/lib/apiServerClient.js';
 import { useAuth } from '@/contexts/AuthContext.jsx';
@@ -25,7 +25,7 @@ const PublishPropertyPage = () => {
   const { id: editId } = useParams();
   const isEditing = Boolean(editId);
   const navigate = useNavigate();
-  const { currentUser, isAdmin } = useAuth();
+  const { currentUser, isAdmin, isSeller, isStaff } = useAuth();
   const { t } = useLanguage();
 
   const [step, setStep] = useState(1);
@@ -33,6 +33,7 @@ const PublishPropertyPage = () => {
   const [loadingRecord, setLoadingRecord] = useState(isEditing);
   const [existingImages, setExistingImages] = useState([]);
   const [removedImages, setRemovedImages] = useState([]);
+  const [existingExternalImages, setExistingExternalImages] = useState([]);
   const [editingRecord, setEditingRecord] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -42,6 +43,7 @@ const PublishPropertyPage = () => {
     location_country: '',
     neighborhood: '',
     municipality: '',
+    location_address: '',
     city: '',
     state: '',
     postal_code: '',
@@ -64,13 +66,18 @@ const PublishPropertyPage = () => {
       try {
         const record = await pb.collection('properties').getOne(editId, { $autoCancel: false });
         if (!active) return;
-        if (record.userId !== currentUser?.id && !isAdmin) {
+        const canEdit =
+          record.userId === currentUser?.id ||
+          record.assigned_seller === currentUser?.id ||
+          isAdmin;
+        if (!canEdit) {
           toast.error(t('publish.error'));
           navigate('/dashboard');
           return;
         }
         setEditingRecord(record);
         setExistingImages(Array.isArray(record.images) ? record.images : []);
+        setExistingExternalImages(Array.isArray(record.external_images) ? record.external_images : []);
         const amenitiesText = Array.isArray(record.amenities)
           ? record.amenities.join(', ')
           : typeof record.amenities === 'string'
@@ -83,6 +90,7 @@ const PublishPropertyPage = () => {
           location_country: record.location_country || 'CO',
           neighborhood: record.location_neighborhood || '',
           municipality: record.location_municipality || '',
+          location_address: record.location_address || '',
           city: record.location_city || '',
           state: record.location_state || '',
           postal_code: record.location_postal_code || '',
@@ -148,6 +156,10 @@ const PublishPropertyPage = () => {
     setRemovedImages((prev) => [...prev, filename]);
   };
 
+  const handleRemoveExistingExternalImage = (url) => {
+    setExistingExternalImages((prev) => prev.filter((img) => img !== url));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -166,6 +178,7 @@ const PublishPropertyPage = () => {
       propertyData.append('location_country', formData.location_country);
       propertyData.append('location_neighborhood', formData.neighborhood || '');
       propertyData.append('location_municipality', formData.municipality || '');
+      propertyData.append('location_address', formData.location_address || '');
       propertyData.append('location_city', formData.city);
       if (formData.location_country === 'US') {
         propertyData.append('location_state', formData.state);
@@ -199,14 +212,16 @@ const PublishPropertyPage = () => {
         formData.images.forEach((image) => {
           propertyData.append('images+', image);
         });
+        propertyData.append('external_images', JSON.stringify(existingExternalImages));
         await pb.collection('properties').update(editId, propertyData, { $autoCancel: false });
         toast.success(t('publish.editSuccess'));
-        navigate(`/property/${editId}`);
+        navigate(isAdmin ? '/admin' : isSeller ? '/seller' : `/property/${editId}`);
         return;
       }
 
       propertyData.append('userId', currentUser.id);
-      propertyData.append('published', PAYMENTS_ENABLED ? 'false' : 'true');
+      propertyData.append('published', isStaff ? (PAYMENTS_ENABLED ? 'false' : 'true') : 'false');
+      propertyData.append('approval_status', isStaff ? 'approved' : 'pending_review');
       propertyData.append('featured', 'false');
 
       formData.images.forEach((image) => {
@@ -215,9 +230,15 @@ const PublishPropertyPage = () => {
 
       const property = await pb.collection('properties').create(propertyData, { $autoCancel: false });
 
+      if (!isStaff) {
+        toast.success(t('publish.successReview'));
+        navigate('/dashboard');
+        return;
+      }
+
       if (!PAYMENTS_ENABLED) {
         toast.success(t('publish.successFree'));
-        navigate('/dashboard');
+        navigate(isAdmin ? '/admin' : '/seller');
         return;
       }
 
@@ -572,7 +593,7 @@ const PublishPropertyPage = () => {
 
   const renderStep3 = () => (
     <div className="space-y-6">
-      {isEditing && existingImages.length > 0 && editingRecord && (
+      {isEditing && (existingImages.length > 0 || existingExternalImages.length > 0) && editingRecord && (
         <div>
           <Label>{t('publish.existingImages')}</Label>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-2">
@@ -586,6 +607,19 @@ const PublishPropertyPage = () => {
                 <button
                   type="button"
                   onClick={() => handleRemoveExistingImage(img)}
+                  aria-label={t('publish.removeImage')}
+                  className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center opacity-90 hover:bg-destructive transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+            {existingExternalImages.map((url) => (
+              <div key={url} className="relative rounded-xl overflow-hidden border border-border group aspect-square">
+                <img src={url} alt="" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveExistingExternalImage(url)}
                   aria-label={t('publish.removeImage')}
                   className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center opacity-90 hover:bg-destructive transition-colors"
                 >
@@ -622,7 +656,15 @@ const PublishPropertyPage = () => {
       </div>
 
       {!isEditing && (
-        PAYMENTS_ENABLED ? (
+        !isStaff ? (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-6">
+            <div className="flex items-center gap-3 mb-2">
+              <Clock className="w-6 h-6 text-amber-600" />
+              <h3 className="font-display text-lg font-bold text-navy">{t('publish.reviewTitle')}</h3>
+            </div>
+            <p className="text-muted-foreground text-sm">{t('publish.reviewText')}</p>
+          </div>
+        ) : PAYMENTS_ENABLED ? (
           <div className="bg-muted rounded-xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <CreditCard className="w-6 h-6 text-primary" />
@@ -662,6 +704,8 @@ const PublishPropertyPage = () => {
             ? t('publish.processing')
             : isEditing
             ? t('publish.editSave')
+            : !isStaff
+            ? t('publish.submitReview')
             : PAYMENTS_ENABLED
             ? t('publish.submitPaid')
             : t('publish.submitDirect')}

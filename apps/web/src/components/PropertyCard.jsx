@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bed, Bath, Maximize, MapPin, Car, Camera, Crosshair } from 'lucide-react';
-import { getPbFileUrl } from '@/lib/pocketbaseClient.js';
+import { getPropertyImages } from '@/lib/pocketbaseClient.js';
 import { useLanguage } from '@/contexts/LanguageContext.jsx';
 import { useTheme } from '@/contexts/ThemeContext.jsx';
 import { getUSStateName } from '@/lib/locations.js';
@@ -16,11 +16,9 @@ const PropertyCard = ({ property, onLocateOnMap }) => {
   if (!property) return null;
 
   const isDemo = Boolean(property._demo);
-  const imageCount = Array.isArray(property.images) ? property.images.length : 0;
-  const imageUrl =
-    imageCount > 0
-      ? getPbFileUrl(property, property.images[0], { thumb: '400x300' })
-      : property._photoUrl || FALLBACK_IMAGE;
+  const resolvedImages = getPropertyImages(property, { thumb: '400x300' });
+  const imageCount = resolvedImages.length;
+  const imageUrl = imageCount > 0 ? resolvedImages[0] : property._photoUrl || FALLBACK_IMAGE;
 
   const formatPrice = (price, country) => {
     if (price === undefined || price === null) return t('common.priceNotAvailable');

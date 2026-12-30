@@ -18,6 +18,7 @@ import PropertyCatalogPage from '@/pages/PropertyCatalogPage.jsx';
 import PropertyDetailPage from '@/pages/PropertyDetailPage.jsx';
 import PublishPropertyPage from '@/pages/PublishPropertyPage.jsx';
 import UserDashboardPage from '@/pages/UserDashboardPage.jsx';
+import SellerDashboardPage from '@/pages/SellerDashboardPage.jsx';
 import AdminDashboardPage from '@/pages/AdminDashboardPage.jsx';
 import PaymentSuccessPage from '@/pages/PaymentSuccessPage.jsx';
 import PaymentCancelPage from '@/pages/PaymentCancelPage.jsx';
@@ -64,9 +65,17 @@ const AppShell = ({ preloaderActive }) => {
             }
           />
           <Route
+            path="/seller"
+            element={
+              <ProtectedRoute allowedRoles={['seller', 'admin', 'superadmin']}>
+                <SellerDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin"
             element={
-              <ProtectedRoute adminOnly={true}>
+              <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
                 <AdminDashboardPage />
               </ProtectedRoute>
             }

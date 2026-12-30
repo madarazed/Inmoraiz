@@ -1,9 +1,9 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext.jsx';
+import { useAuth, getDefaultRouteForRole } from '@/contexts/AuthContext.jsx';
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
-  const { isAuthenticated, isAdmin, initialLoading } = useAuth();
+const ProtectedRoute = ({ children, adminOnly = false, allowedRoles = null }) => {
+  const { isAuthenticated, isAdmin, role, initialLoading } = useAuth();
 
   if (initialLoading) {
     return (
@@ -20,8 +20,12 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (adminOnly && !isAdmin) {
-    return <Navigate to="/dashboard" replace />;
+  if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
+    if (!allowedRoles.includes(role)) {
+      return <Navigate to={getDefaultRouteForRole(role)} replace />;
+    }
+  } else if (adminOnly && !isAdmin) {
+    return <Navigate to={getDefaultRouteForRole(role)} replace />;
   }
 
   return children;

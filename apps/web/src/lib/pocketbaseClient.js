@@ -27,6 +27,21 @@ export function getPbFileUrl(record, filename, queryParams) {
   return pocketbaseClient.files.getUrl(record, filename, queryParams);
 }
 
+/**
+ * Resolves all image URLs for a property combining PocketBase uploaded files (`images`)
+ * and static/external catalog URLs (`external_images`).
+ */
+export function getPropertyImages(property, queryParams) {
+  if (!property) return [];
+  const uploaded = Array.isArray(property.images)
+    ? property.images.map((img) => getPbFileUrl(property, img, queryParams)).filter(Boolean)
+    : [];
+  const external = Array.isArray(property.external_images)
+    ? property.external_images.map((img) => getPbFileUrl(property, img, queryParams)).filter(Boolean)
+    : [];
+  return [...uploaded, ...external];
+}
+
 export default pocketbaseClient;
 
 export { pocketbaseClient };

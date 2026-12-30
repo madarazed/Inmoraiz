@@ -22,7 +22,7 @@ import {
   Sparkles,
   ArrowRight,
 } from 'lucide-react';
-import { getPbFileUrl } from '@/lib/pocketbaseClient.js';
+import { getPropertyImages } from '@/lib/pocketbaseClient.js';
 import { formatFullPrice, normText } from '@/lib/geoUtils.js';
 import { fetchPublishedProperties, filterProperties } from '@/lib/propertiesRepository.js';
 import { buildWhatsAppLink } from '@/lib/paymentsConfig.js';
@@ -42,8 +42,9 @@ const PUBLISH_SHOWCASE_IMAGE =
   'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=900&h=700&fit=crop';
 
 const getPropertyThumb = (property) => {
-  if (property?.images && property.images.length > 0) {
-    return getPbFileUrl(property, property.images[0], { thumb: '800x600' });
+  const imgs = getPropertyImages(property, { thumb: '800x600' });
+  if (imgs.length > 0) {
+    return imgs[0];
   }
   return property?._photoUrl || FALLBACK_IMAGE;
 };

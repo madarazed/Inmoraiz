@@ -1,4 +1,4 @@
-import pb from '@/lib/pocketbaseClient.js';
+import pb, { escapeFilterValue } from '@/lib/pocketbaseClient.js';
 import { MIGRATED_PROPERTIES } from '@/data/propertiesData.js';
 import { DEMO_PROPERTIES, normText } from '@/lib/geoUtils.js';
 
@@ -6,27 +6,57 @@ const SHOW_DEMO_FALLBACK =
   String(import.meta.env.VITE_SHOW_DEMO_FALLBACK || 'false').toLowerCase() === 'true';
 
 /**
- * Fetches published properties from PocketBase and merges them with the integrated
- * catalog in MIGRATED_PROPERTIES (avoiding duplicates by id or slug).
+ * Fetches published properties from PocketBase and merges them with any non-seeded
+ * entries from MIGRATED_PROPERTIES (avoiding duplicates by id, external_id, or slug).
  */
 export async function fetchPublishedProperties() {
   let pbItems = [];
+  let pbReachable = false;
   try {
-    const records = await pb.collection('properties').getList(1, 200, {
+    const records = await pb.collection('properties').getList(1, 250, {
       filter: 'published = true',
       sort: '-featured,-created',
       $autoCancel: false,
     });
+    pbReachable = true;
     pbItems = Array.isArray(records?.items) ? records.items : [];
   } catch (error) {
     console.warn('PocketBase properties unavailable, using integrated catalog:', error?.message || error);
   }
 
-  const seenIds = new Set(pbItems.map((p) => String(p.id)));
+  // If PocketBase is reachable and already seeded, still include any catalog items
+  // that have not yet been imported (matched by id, external_id, or slug).
+  const seenIds = new Set(
+    pbItems.flatMap((p) => [String(p.id), p.external_id ? String(p.external_id) : '']).filter(Boolean)
+  );
   const seenSlugs = new Set(pbItems.map((p) => p.slug).filter(Boolean));
 
+  // If PocketBase was seeded cleanly and some catalog items were intentionally unpublished by admin,
+  // check whether PocketBase already tracks those external_ids before falling back to static data.
+  let hiddenSeededIds = new Set();
+  if (pbReachable && pbItems.length > 0) {
+    try {
+      const allMeta = await pb.collection('properties').getList(1, 250, {
+        fields: 'id,external_id,slug',
+        $autoCancel: false,
+      });
+      if (Array.isArray(allMeta?.items)) {
+        hiddenSeededIds = new Set(
+          allMeta.items
+            .flatMap((p) => [String(p.id), p.external_id ? String(p.external_id) : '', p.slug || ''])
+            .filter(Boolean)
+        );
+      }
+    } catch {
+      // Public user may only have read access to published records, ignore quietly.
+    }
+  }
+
   const migrated = MIGRATED_PROPERTIES.filter(
-    (p) => !seenIds.has(String(p.id)) && (!p.slug || !seenSlugs.has(p.slug))
+    (p) =>
+      !seenIds.has(String(p.id)) &&
+      !hiddenSeededIds.has(String(p.id)) &&
+      (!p.slug || (!seenSlugs.has(p.slug) && !hiddenSeededIds.has(p.slug)))
   );
 
   const combined = [...pbItems, ...migrated];
@@ -42,9 +72,25 @@ export async function fetchPublishedProperties() {
 }
 
 /**
- * Fetches a single property by PocketBase ID or integrated catalog ID/slug.
+ * Fetches a single property from PocketBase first (by PocketBase id, external_id, or slug),
+ * falling back to the integrated static catalog when PocketBase is unreachable or unseeded.
  */
 export async function fetchPropertyById(id) {
+  const safeId = escapeFilterValue(id);
+
+  try {
+    return await pb.collection('properties').getOne(id, { $autoCancel: false });
+  } catch {
+    // Try matching by external_id or slug in PocketBase (for migrated URLs like /property/22120 or slug)
+    try {
+      return await pb
+        .collection('properties')
+        .getFirstListItem(`external_id = "${safeId}" || slug = "${safeId}"`, { $autoCancel: false });
+    } catch {
+      // Fall back to integrated static catalog
+    }
+  }
+
   const localMatch = MIGRATED_PROPERTIES.find(
     (p) => String(p.id) === String(id) || (p.slug && p.slug === id)
   );
@@ -52,7 +98,7 @@ export async function fetchPropertyById(id) {
     return localMatch;
   }
 
-  return await pb.collection('properties').getOne(id, { $autoCancel: false });
+  throw new Error('Property not found');
 }
 
 /**

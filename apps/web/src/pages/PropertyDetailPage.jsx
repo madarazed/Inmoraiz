@@ -16,7 +16,7 @@ import {
   Expand,
   Images,
 } from 'lucide-react';
-import pb, { getPbFileUrl } from '@/lib/pocketbaseClient.js';
+import pb, { getPropertyImages } from '@/lib/pocketbaseClient.js';
 import { fetchPropertyById, fetchPublishedProperties } from '@/lib/propertiesRepository.js';
 import { normText } from '@/lib/geoUtils.js';
 import { buildWhatsAppLink } from '@/lib/paymentsConfig.js';
@@ -122,7 +122,14 @@ const PropertyDetailPage = () => {
     }).format(price);
   };
 
-  const imageTotal = property?.images?.length || 0;
+  const images = (() => {
+    const resolved = getPropertyImages(property);
+    return resolved.length > 0
+      ? resolved
+      : ['https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1200&h=800&fit=crop'];
+  })();
+
+  const imageTotal = images.length;
 
   const nextImage = useCallback(() => {
     if (imageTotal > 1) {
@@ -177,11 +184,6 @@ const PropertyDetailPage = () => {
       </div>
     );
   }
-
-  const images =
-    property.images && property.images.length > 0
-      ? property.images.map((img) => getPbFileUrl(property, img))
-      : ['https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=1200&h=800&fit=crop'];
 
   const locationText =
     property.location_country === 'US'

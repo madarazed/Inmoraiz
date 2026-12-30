@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, X, User, LogOut, LogIn, MessageCircle, Globe, Plus, Instagram, Shield, Sun, Moon } from 'lucide-react';
+import { Menu, X, User, LogOut, LogIn, MessageCircle, Globe, Plus, Instagram, Shield, Sun, Moon, Briefcase } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { useLanguage } from '@/contexts/LanguageContext.jsx';
 import { useTheme } from '@/contexts/ThemeContext.jsx';
@@ -86,7 +86,7 @@ const Header = () => {
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, currentUser, logout, isAdmin } = useAuth();
+  const { isAuthenticated, currentUser, logout, isAdmin, isSeller } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { isLight, toggleTheme } = useTheme();
   const useLightSurface = isLight;
@@ -272,6 +272,22 @@ const Header = () => {
                       </Button>
                     </Link>
                   )}
+                  {isSeller && (
+                    <Link to="/seller">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={`rounded-full font-semibold h-9 gap-1.5 transition-all ${
+                          useLightSurface
+                            ? 'border-cyan-500/40 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
+                            : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
+                        }`}
+                      >
+                        <Briefcase className="w-3.5 h-3.5" />
+                        {t('nav.sellerPanel')}
+                      </Button>
+                    </Link>
+                  )}
                   <Link to="/dashboard">
                     <Button
                       variant="outline"
@@ -427,6 +443,18 @@ const Header = () => {
                             }`}
                           >
                             {t('nav.admin')}
+                          </Button>
+                        </Link>
+                      )}
+                      {isSeller && (
+                        <Link to="/seller" onClick={() => setMobileMenuOpen(false)} className="block">
+                          <Button
+                            variant="outline"
+                            className={`w-full rounded-full ${
+                              isLight ? 'border-cyan-500/40 text-cyan-800' : 'border-cyan-400/35 text-cyan-300'
+                            }`}
+                          >
+                            {t('nav.sellerPanel')}
                           </Button>
                         </Link>
                       )}
