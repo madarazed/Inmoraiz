@@ -1,4 +1,8 @@
 /* Scoped styles for Inmoraiz interactive 3D Earth Globe -> Street/Satellite Map explorer */
+.ir-globe-shell {
+  background: #000000;
+}
+
 .ir-globe-hero {
   position: relative;
   background: radial-gradient(90% 80% at 60% 35%, rgba(6, 182, 212, 0.12) 0%, rgba(0, 0, 0, 0.96) 58%, #000000 100%);
@@ -1244,4 +1248,73 @@
   color: #0B192C;
   border-color: rgba(7, 59, 112, 0.14);
   box-shadow: 0 20px 44px -16px rgba(7, 59, 112, 0.32);
+}
+
+/* Mobile-only Light Mode styling for the welcome block (desktop >= 980px stays untouched) */
+@media (max-width: 979px) {
+  :root[data-theme="light"] .ir-globe-shell {
+    background: #F4F8FB;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 65%, #EBF2F8 100%);
+    color: #0B192C;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero h1 {
+    color: #073B70;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero__slogan {
+    color: #1C7A12;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero__lead {
+    color: #4F6277;
+  }
+
+  :root[data-theme="light"] .ir-hero-badge {
+    background: rgba(8, 120, 206, 0.09);
+    border-color: rgba(7, 59, 112, 0.18);
+    color: #073B70;
+  }
+
+  :root[data-theme="light"] .ir-hero-badge__dot {
+    background: #27A719;
+    box-shadow: 0 0 0 4px rgba(39, 167, 25, 0.22);
+  }
+
+  :root[data-theme="light"] .ir-hero-btn-primary {
+    background: linear-gradient(90deg, #073B70 0%, #0878CE 100%);
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px -6px rgba(7, 59, 112, 0.35);
+  }
+
+  :root[data-theme="light"] .ir-hero-btn-secondary {
+    background: #FFFFFF;
+    border-color: rgba(7, 59, 112, 0.25);
+    color: #073B70;
+  }
+
+  :root[data-theme="light"] .ir-hero-btn-secondary:hover {
+    background: #F1F5F9;
+    color: #073B70;
+  }
+
+  :root[data-theme="light"] .ir-hero-chip {
+    background: #FFFFFF;
+    border-color: rgba(7, 59, 112, 0.18);
+    color: #073B70;
+    box-shadow: 0 2px 8px rgba(7, 59, 112, 0.08);
+  }
+
+  :root[data-theme="light"] .ir-hero-chip:hover {
+    background: #EFF6FF;
+    border-color: #0878CE;
+    color: #073B70;
+  }
+
+  :root[data-theme="light"] .ir-stage {
+    box-shadow: 0 -10px 30px -10px rgba(7, 59, 112, 0.22);
+  }
 }

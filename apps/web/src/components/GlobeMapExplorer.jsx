@@ -2153,7 +2153,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
   const propStrip = useStripScroll(showStrip, enrichedProps.length);
 
   return (
-    <div className="bg-[#000000] overflow-hidden">
+    <div className="ir-globe-shell overflow-hidden">
       <motion.section
         className="ir-globe-hero"
         ref={heroRef}
@@ -2175,7 +2175,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
           <Button
             type="button"
             size="lg"
-            className="rounded-full bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(34,211,238,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
+            className="ir-hero-btn-primary rounded-full bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(34,211,238,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
             onClick={() => {
               setInteracted(true);
               goLevel(3);
@@ -2189,7 +2189,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
               type="button"
               size="lg"
               variant="outline"
-              className="rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
+              className="ir-hero-btn-secondary rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
             >
               {t('map.ctaSearch')}
             </Button>

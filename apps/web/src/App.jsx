@@ -89,7 +89,7 @@ function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowPreloader(false);
-    }, 1100);
+    }, 850);
     return () => clearTimeout(timer);
   }, []);
 
@@ -124,7 +124,7 @@ function App() {
           <AuthProvider>
             <ScrollToTop />
             <AnimatePresence mode="wait">
-              {showPreloader && <Preloader />}
+              {showPreloader && <Preloader onDismiss={() => setShowPreloader(false)} />}
             </AnimatePresence>
             <AppShell preloaderActive={showPreloader} />
             <Toaster />
