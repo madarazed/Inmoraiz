@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://inmoraiz.com/sitemap.xml

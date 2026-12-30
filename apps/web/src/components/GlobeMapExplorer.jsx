@@ -1,0 +1,2645 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Plus,
+  Minus,
+  Globe,
+  Crosshair,
+  X,
+  Bed,
+  Bath,
+  Maximize,
+  MessageCircle,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+} from 'lucide-react';
+import { GEO_RAW, BARRIOS_IBAGUE, IBAGUE_CENTER } from '@/data/geoData.js';
+import {
+  D2R,
+  TAU,
+  clamp,
+  lerp,
+  smooth,
+  easeInOut,
+  easeOut,
+  reducedMotion,
+  isDesktop,
+  lonToX,
+  latToY,
+  xToLon,
+  yToLat,
+  decodeLayer,
+  makeGraticule,
+  layerBBox,
+  pointInLayer,
+  flightPath,
+  resolvePropertyCoords,
+  formatShortPrice,
+  formatFullPrice,
+} from '@/lib/geoUtils.js';
+import { getPbFileUrl } from '@/lib/pocketbaseClient.js';
+import { buildWhatsAppLink } from '@/lib/paymentsConfig.js';
+import { useLanguage } from '@/contexts/LanguageContext.jsx';
+import { useTheme } from '@/contexts/ThemeContext.jsx';
+import { Button } from '@/components/ui/button';
+import './GlobeMapExplorer.css';
+
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=600&h=400&fit=crop';
+
+// OpenStreetMap + Esri World Imagery (both reliable, CORS-enabled, and full detail over Ibagué)
+const TILE_PROVIDERS = [
+  {
+    id: 'street',
+    name: 'OpenStreetMap',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    subdomains: '',
+    maxZoom: 19,
+    attribution:
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+  },
+  {
+    id: 'satellite',
+    name: 'Esri World Imagery',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    subdomains: '',
+    maxZoom: 18,
+    attribution:
+      '© <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · Earthstar Geographics',
+  },
+];
+
+const MAP_CFG = {
+  maxZoom: 18.5,
+  switchZoom: 4.8,
+  cityMaxZoom: 13.6,
+  propertyZoom: 15.8,
+  showPropertiesFrom: 9.2,
+  intro: { lon: -55, lat: 14 },
+};
+
+function getPropertyImage(property) {
+  if (property?.images && property.images.length > 0) {
+    return getPbFileUrl(property, property.images[0], { thumb: '400x300' });
+  }
+  return property?._photoUrl || FALLBACK_IMAGE;
+}
+
+/**
+ * Loads Esri World Imagery zoom=2 tiles (4x4 = 16 tiles) into an offscreen
+ * Mercator canvas (1024x1024) for photorealistic 3D orthographic globe rendering.
+ */
+function loadSatelliteEarthTexture(onReady) {
+  const Z = 2;
+  const N = 1 << Z;
+  const canvas = document.createElement('canvas');
+  canvas.width = N * 256;
+  canvas.height = N * 256;
+  const ctx = canvas.getContext('2d');
+  let loaded = 0;
+  let failed = 0;
+
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        ctx.drawImage(img, x * 256, y * 256, 256, 256);
+        loaded++;
+        if (loaded + failed === N * N && loaded > 0) {
+          try {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            onReady(imgData);
+          } catch {
+            // CORS blocked pixel readback; fallback shading remains active
+          }
+        }
+      };
+      img.onerror = () => {
+        failed++;
+      };
+      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`;
+    }
+  }
+}
+
+class GlobeEngine {
+  constructor({ stage, surface, stars, canvas, overlayCanvas, tilePane, markerPane, geo, callbacks }) {
+    this.stage = stage;
+    this.surface = surface;
+    this.stars = stars;
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.overlayCanvas = overlayCanvas;
+    this.octx = overlayCanvas.getContext('2d');
+    this.tilePane = tilePane;
+    this.markerPane = markerPane;
+    this.geo = geo;
+    this.cb = callbacks;
+
+    this.view = { lon: MAP_CFG.intro.lon, lat: MAP_CFG.intro.lat, zoom: 2 };
+    this.W = 0;
+    this.H = 0;
+    this.dpr = 1;
+    this.minZoom = 1.5;
+    this.flat = false;
+    this.props = [];
+    this.selectedId = null;
+    this.markers = new Map();
+    this.clusterPool = [];
+    this.tiles = new Map();
+    this.provider = 0;
+    this.tileOk = 0;
+    this.tileErr = 0;
+    this.tilesFailed = false;
+    this.pointers = new Map();
+    this.anim = null;
+    this.inertia = null;
+    this.idleSpin = true;
+    this.idleRaf = 0;
+    this.starRaf = 0;
+    this.starsVisible = true;
+    this.starList = [];
+    this.shootingStars = [];
+    this.nextShootAt = performance.now() + 2600;
+    this.moonEpoch = performance.now();
+    this.prevStarZoom = this.view.zoom;
+    this.starWarp = 0;
+    this.frame = 0;
+    this.destroyed = false;
+    this.cleanupFns = [];
+
+    // Offscreen 3D satellite sphere buffer
+    this.earthTexture = null;
+    this.sphereSize = 260;
+    this.sphereCanvas = document.createElement('canvas');
+    this.sphereCanvas.width = this.sphereSize;
+    this.sphereCanvas.height = this.sphereSize;
+    this.sphereCtx = this.sphereCanvas.getContext('2d');
+    this.sphereImage = this.sphereCtx.createImageData(this.sphereSize, this.sphereSize);
+    this.lastSphereKey = '';
+
+    this.initStarfield();
+    this.cityMarker = this.makeCityMarker();
+    this.bindEvents();
+    this.resize();
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const io = new IntersectionObserver(
+        ([entry]) => {
+          this.starsVisible = Boolean(entry?.isIntersecting);
+          if (this.starsVisible && !this.flat) {
+            this.startStarsLoop();
+          }
+        },
+        { threshold: 0.05 }
+      );
+      io.observe(this.stage);
+      this.cleanupFns.push(() => io.disconnect());
+    }
+
+    loadSatelliteEarthTexture((imgData) => {
+      if (this.destroyed) return;
+      this.earthTexture = imgData;
+      this.lastSphereKey = '';
+      this.requestRender();
+    });
+
+    if (this.idleSpin) {
+      this.startIdleSpin();
+    }
+    this.startStarsLoop();
+  }
+
+  startIdleSpin() {
+    let last = performance.now();
+    const spin = (now) => {
+      if (this.destroyed || !this.idleSpin || this.flat) return;
+      const dt = Math.min(now - last, 60);
+      last = now;
+      if (!this.anim && !this.inertia && this.pointers.size === 0) {
+        this.view.lon = ((this.view.lon + dt * 0.0045 + 540) % 360) - 180;
+        this.render();
+      }
+      this.idleRaf = requestAnimationFrame(spin);
+    };
+    this.idleRaf = requestAnimationFrame(spin);
+  }
+
+  stopIdleSpin() {
+    this.idleSpin = false;
+    if (this.idleRaf) {
+      cancelAnimationFrame(this.idleRaf);
+      this.idleRaf = 0;
+    }
+  }
+
+  destroy() {
+    this.destroyed = true;
+    this.stopIdleSpin();
+    this.stopStarsLoop();
+    this.cancelAnim();
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    this.clearTiles();
+    this.markers.forEach((el) => el.remove());
+    this.markers.clear();
+    this.clusterPool.forEach((el) => el.remove());
+    this.clusterPool = [];
+    this.cityMarker.remove();
+    this.cleanupFns.forEach((fn) => fn());
+    this.cleanupFns = [];
+  }
+
+  resize() {
+    if (this.destroyed) return;
+    this.W = Math.max(1, this.stage.clientWidth);
+    this.H = Math.max(1, this.stage.clientHeight);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.W * this.dpr);
+    this.canvas.height = Math.round(this.H * this.dpr);
+    this.overlayCanvas.width = Math.round(this.W * this.dpr);
+    this.overlayCanvas.height = Math.round(this.H * this.dpr);
+    const fit = Math.min(this.W, this.H) * (isDesktop() ? 0.32 : 0.4);
+    this.minZoom = Math.log2((fit * TAU) / 256);
+    this.view.zoom = clamp(this.view.zoom, this.minZoom, MAP_CFG.maxZoom);
+    this.prevStarZoom = this.view.zoom;
+    this.starWarp = 0;
+    this.drawStars();
+    this.render();
+  }
+
+  padLeft(z = this.view.zoom) {
+    if (!isDesktop()) return 0;
+    return Math.min(this.W * 0.42, 560) * (1 - smooth(6.3, 7.5, z));
+  }
+  padTop(z = this.view.zoom) {
+    if (!isDesktop()) return 0;
+    return 76 * (1 - smooth(2.8, 4.4, z));
+  }
+  cx() {
+    return (this.W + this.padLeft()) / 2;
+  }
+  cy() {
+    return (this.H + this.padTop()) / 2;
+  }
+
+  globe() {
+    const z = this.view.zoom;
+    const lat0 = this.view.lat * D2R;
+    const k = lerp(
+      1,
+      1 / Math.max(Math.cos(lat0), 0.25),
+      smooth(MAP_CFG.switchZoom - 1.6, MAP_CFG.switchZoom, z)
+    );
+    return {
+      R: ((256 * Math.pow(2, z)) / TAU) * k,
+      lam0: this.view.lon * D2R,
+      sp0: Math.sin(lat0),
+      cp0: Math.cos(lat0),
+      cx: this.cx(),
+      cy: this.cy(),
+    };
+  }
+
+  plane() {
+    const ws = 256 * Math.pow(2, this.view.zoom);
+    return {
+      ws,
+      ox: lonToX(this.view.lon) * ws - this.cx(),
+      oy: latToY(this.view.lat) * ws - this.cy(),
+    };
+  }
+
+  project(lon, lat) {
+    if (!this.flat) {
+      const g = this.globe();
+      const p = lat * D2R;
+      const dl = lon * D2R - g.lam0;
+      const cp = Math.cos(p);
+      const sp = Math.sin(p);
+      const cdl = Math.cos(dl);
+      const cosc = g.sp0 * sp + g.cp0 * cp * cdl;
+      return {
+        x: g.cx + g.R * cp * Math.sin(dl),
+        y: g.cy - g.R * (g.cp0 * sp - g.sp0 * cp * cdl),
+        v: cosc > 0.02,
+      };
+    }
+    const m = this.plane();
+    return { x: lonToX(lon) * m.ws - m.ox, y: latToY(lat) * m.ws - m.oy, v: true };
+  }
+
+  unproject(x, y) {
+    if (!this.flat) {
+      const g = this.globe();
+      const px = (x - g.cx) / g.R;
+      const py = -(y - g.cy) / g.R;
+      const rho = Math.hypot(px, py);
+      if (rho > 1) return null;
+      if (rho < 1e-9) return { lon: this.view.lon, lat: this.view.lat };
+      const c = Math.asin(rho);
+      const sc = Math.sin(c);
+      const cc = Math.cos(c);
+      const lat = Math.asin(cc * g.sp0 + (py * sc * g.cp0) / rho) / D2R;
+      const lon = (g.lam0 + Math.atan2(px * sc, rho * cc * g.cp0 - py * sc * g.sp0)) / D2R;
+      return { lon: ((lon + 540) % 360) - 180, lat };
+    }
+    const m = this.plane();
+    return { lon: xToLon((x + m.ox) / m.ws), lat: yToLat((y + m.oy) / m.ws) };
+  }
+
+  setView(v) {
+    if (v.zoom != null) this.view.zoom = clamp(v.zoom, this.minZoom, MAP_CFG.maxZoom);
+    if (v.lon != null) this.view.lon = ((v.lon + 540) % 360) - 180;
+    if (v.lat != null) this.view.lat = clamp(v.lat, -82, 82);
+    this.flat = this.view.zoom >= MAP_CFG.switchZoom;
+    this.requestRender();
+  }
+
+  panBy(dx, dy) {
+    if (!this.flat) {
+      const g = this.globe();
+      this.setView({
+        lon: this.view.lon - dx / (g.R * Math.max(g.cp0, 0.3)) / D2R,
+        lat: this.view.lat + dy / g.R / D2R,
+      });
+    } else {
+      const ws = 256 * Math.pow(2, this.view.zoom);
+      const x = lonToX(this.view.lon) * ws - dx;
+      const y = clamp(latToY(this.view.lat) * ws - dy, 0, ws);
+      this.setView({ lon: xToLon(x / ws), lat: yToLat(y / ws) });
+    }
+  }
+
+  zoomAround(x, y, z) {
+    const before = this.unproject(x, y);
+    this.setView({ zoom: z });
+    if (!before) return;
+    for (let k = 0; k < 2; k++) {
+      const p = this.project(before.lon, before.lat);
+      if (!p.v) break;
+      this.panBy(x - p.x, y - p.y);
+    }
+  }
+
+  cancelAnim() {
+    if (this.anim) {
+      cancelAnimationFrame(this.anim.raf);
+      const r = this.anim.resolve;
+      this.anim = null;
+      r(false);
+    }
+    this.stopInertia();
+  }
+
+  animate(duration, step) {
+    this.cancelAnim();
+    return new Promise((resolve) => {
+      if (this.destroyed || duration <= 0) {
+        step(1);
+        this.renderNow();
+        resolve(true);
+        return;
+      }
+      const a = { resolve, t0: performance.now(), raf: 0 };
+      const tick = (now) => {
+        if (this.destroyed || this.anim !== a) return;
+        const t = clamp((now - a.t0) / duration, 0, 1);
+        step(t);
+        this.renderNow();
+        if (t < 1) {
+          a.raf = requestAnimationFrame(tick);
+        } else {
+          this.anim = null;
+          resolve(true);
+        }
+      };
+      this.anim = a;
+      a.raf = requestAnimationFrame(tick);
+    });
+  }
+
+  flyTo(target, opts = {}) {
+    const W = this.W;
+    const x0 = lonToX(this.view.lon);
+    const y0 = latToY(this.view.lat);
+    let x1 = lonToX(target.lon);
+    const y1 = latToY(target.lat);
+    if (x1 - x0 > 0.5) x1 -= 1;
+    else if (x0 - x1 > 0.5) x1 += 1;
+    const z1 = clamp(target.zoom, this.minZoom, MAP_CFG.maxZoom);
+    const path = flightPath(
+      [x0, y0, W / (256 * Math.pow(2, this.view.zoom))],
+      [x1, y1, W / (256 * Math.pow(2, z1))]
+    );
+    const dur = opts.duration || clamp(path.duration * (opts.speed || 1), 650, 3400);
+    return this.animate(dur, (t) => {
+      const [x, y, w] = path(easeInOut(t));
+      this.setView({ lon: xToLon(x), lat: yToLat(y), zoom: Math.log2(W / (256 * w)) });
+    });
+  }
+
+  zoomBy(dz) {
+    this.stopIdleSpin();
+    const z0 = this.view.zoom;
+    const z1 = clamp(z0 + dz, this.minZoom, MAP_CFG.maxZoom);
+    const x = this.cx();
+    const y = this.cy();
+    return this.animate(260, (t) => this.zoomAround(x, y, lerp(z0, z1, easeOut(t))));
+  }
+
+  fit(b, pad = 40, maxZoom = MAP_CFG.maxZoom, bottomUI = 0) {
+    const ins = isDesktop()
+      ? { t: 96, r: 90, b: 40 + bottomUI, l: 40 }
+      : { t: 96, r: 64, b: 24 + bottomUI, l: 12 };
+    const dx = Math.max(lonToX(b[2]) - lonToX(b[0]), 0.0001);
+    const dy = Math.max(latToY(b[1]) - latToY(b[3]), 0.0001);
+    const availH = Math.max(100, this.H - pad * 2 - ins.t - ins.b);
+    let zoom = maxZoom;
+    for (let k = 0; k < 2; k++) {
+      const availW = Math.max(100, this.W - pad * 2 - ins.l - ins.r - this.padLeft(zoom));
+      zoom = clamp(
+        Math.min(maxZoom, Math.log2(Math.min(availW / (dx * 256), availH / (dy * 256)))),
+        this.minZoom,
+        maxZoom
+      );
+    }
+    const ws = 256 * Math.pow(2, zoom);
+    const cx = ((lonToX(b[0]) + lonToX(b[2])) / 2) * ws + (ins.r - ins.l) / 2;
+    const cy = ((latToY(b[1]) + latToY(b[3])) / 2) * ws + (ins.b - ins.t) / 2;
+    return { lon: xToLon(cx / ws), lat: yToLat(cy / ws), zoom };
+  }
+
+  centerFor(lon, lat, zoom) {
+    const ws = 256 * Math.pow(2, zoom);
+    let x = lonToX(lon) * ws;
+    let y = latToY(lat) * ws;
+    if (isDesktop()) x += 190;
+    else y += 110;
+    return { lon: xToLon(x / ws), lat: yToLat(y / ws), zoom };
+  }
+
+  setProvider(idx) {
+    if (this.provider === idx) return;
+    this.provider = idx;
+    this.clearTiles();
+    this.tileOk = 0;
+    this.tileErr = 0;
+    this.tilesFailed = false;
+    this.requestRender();
+  }
+
+  bindEvents() {
+    const s = this.surface;
+    const on = (el, evt, fn, opts) => {
+      el.addEventListener(evt, fn, opts);
+      this.cleanupFns.push(() => el.removeEventListener(evt, fn, opts));
+    };
+    const local = (e) => {
+      const r = s.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+
+    on(s, 'pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.stopIdleSpin();
+      this.cancelAnim();
+      this.cb.onInteract();
+      try {
+        s.setPointerCapture(e.pointerId);
+      } catch {}
+      const p = local(e);
+      this.pointers.set(e.pointerId, p);
+      if (this.pointers.size === 1) {
+        this.drag = {
+          last: p,
+          start: p,
+          t: performance.now(),
+          moved: false,
+          samples: [{ ...p, t: performance.now() }],
+        };
+      } else if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        this.pinch = {
+          d0: Math.hypot(a.x - b.x, a.y - b.y),
+          z0: this.view.zoom,
+          mid,
+          anchor: this.unproject(mid.x, mid.y),
+        };
+        if (this.drag) this.drag.moved = true;
+      }
+    });
+
+    on(s, 'pointermove', (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      const p = local(e);
+      this.pointers.set(e.pointerId, p);
+      if (this.pointers.size >= 2 && this.pinch) {
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const z = this.pinch.z0 + Math.log2(d / Math.max(this.pinch.d0, 1));
+        this.setView({ zoom: z });
+        const anc = this.pinch.anchor;
+        if (anc) {
+          for (let k = 0; k < 2; k++) {
+            const q = this.project(anc.lon, anc.lat);
+            if (!q.v) break;
+            this.panBy(mid.x - q.x, mid.y - q.y);
+          }
+        } else {
+          this.panBy(mid.x - this.pinch.mid.x, mid.y - this.pinch.mid.y);
+        }
+        this.pinch.mid = mid;
+        return;
+      }
+      if (this.drag) {
+        const dx = p.x - this.drag.last.x;
+        const dy = p.y - this.drag.last.y;
+        if (!this.drag.moved && Math.hypot(p.x - this.drag.start.x, p.y - this.drag.start.y) > 6) {
+          this.drag.moved = true;
+        }
+        if (this.drag.moved) this.panBy(dx, dy);
+        this.drag.last = p;
+        const now = performance.now();
+        this.drag.samples.push({ ...p, t: now });
+        while (this.drag.samples.length > 2 && now - this.drag.samples[0].t > 90) {
+          this.drag.samples.shift();
+        }
+      }
+    });
+
+    const up = (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = null;
+      if (this.pointers.size === 1) {
+        const p = [...this.pointers.values()][0];
+        this.drag = { last: p, start: p, t: performance.now(), moved: true, samples: [{ ...p, t: performance.now() }] };
+        return;
+      }
+      if (this.pointers.size === 0 && this.drag) {
+        const d = this.drag;
+        this.drag = null;
+        if (!d.moved && performance.now() - d.t < 400 && e.type === 'pointerup') {
+          this.onTap(d.start.x, d.start.y);
+          return;
+        }
+        const s0 = d.samples[0];
+        const s1 = d.samples[d.samples.length - 1];
+        const dt = s1.t - s0.t;
+        if (dt > 0 && !reducedMotion()) this.startInertia((s1.x - s0.x) / dt, (s1.y - s0.y) / dt);
+      }
+    };
+    on(s, 'pointerup', up);
+    on(s, 'pointercancel', up);
+
+    on(s, 'dblclick', (e) => {
+      this.stopIdleSpin();
+      const p = local(e);
+      this.cancelAnim();
+      const z0 = this.view.zoom;
+      this.animate(300, (t) => this.zoomAround(p.x, p.y, z0 + easeOut(t)));
+    });
+
+    on(
+      s,
+      'wheel',
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey)) {
+          this.cb.onWheelHint();
+          return;
+        }
+        e.preventDefault();
+        this.stopIdleSpin();
+        this.cancelAnim();
+        this.cb.onInteract();
+        const p = local(e);
+        const k = e.deltaMode === 1 ? 0.05 : 0.0032;
+        this.zoomAround(p.x, p.y, this.view.zoom - clamp(e.deltaY * k, -1, 1));
+      },
+      { passive: false }
+    );
+
+    on(s, 'keydown', (e) => {
+      const step = 90;
+      const map = {
+        ArrowLeft: [step, 0],
+        ArrowRight: [-step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      if (map[e.key]) {
+        e.preventDefault();
+        this.stopIdleSpin();
+        this.cancelAnim();
+        this.cb.onInteract();
+        const [dx, dy] = map[e.key];
+        let last = 0;
+        this.animate(220, (t) => {
+          const v = easeOut(t);
+          this.panBy(dx * (v - last), dy * (v - last));
+          last = v;
+        });
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        this.cb.onInteract();
+        this.zoomBy(1);
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        this.cb.onInteract();
+        this.zoomBy(-1);
+      } else if (e.key === '0') {
+        e.preventDefault();
+        this.cb.onReset();
+      }
+    });
+  }
+
+  startInertia(vx, vy) {
+    if (Math.hypot(vx, vy) < 0.25) return;
+    let last = performance.now();
+    const step = (now) => {
+      if (this.destroyed) return;
+      const dt = Math.min(now - last, 40);
+      last = now;
+      this.panBy(vx * dt, vy * dt);
+      const f = Math.pow(0.93, dt / 16);
+      vx *= f;
+      vy *= f;
+      this.renderNow();
+      if (Math.hypot(vx, vy) > 0.02) this.inertia = requestAnimationFrame(step);
+      else this.inertia = null;
+    };
+    this.inertia = requestAnimationFrame(step);
+  }
+
+  stopInertia() {
+    if (this.inertia) {
+      cancelAnimationFrame(this.inertia);
+      this.inertia = null;
+    }
+  }
+
+  onTap(x, y) {
+    this.stopIdleSpin();
+    const g = this.unproject(x, y);
+    if (!g || this.view.zoom >= 9.6) return;
+    if (pointInLayer(this.geo.tolima, g.lon, g.lat)) {
+      this.cb.onRegion(this.view.zoom < 6.4 ? 'tolima' : 'city');
+    } else if (pointInLayer(this.geo.colombia, g.lon, g.lat)) {
+      this.cb.onRegion(this.view.zoom < 4.4 ? 'colombia' : 'tolima');
+    }
+  }
+
+  requestRender() {
+    if (this.destroyed || this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.render();
+    });
+  }
+
+  renderNow() {
+    if (this.frame) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+    this.render();
+  }
+
+  render() {
+    if (this.destroyed) return;
+    const ctx = this.ctx;
+    const octx = this.octx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.W, this.H);
+    octx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    octx.clearRect(0, 0, this.W, this.H);
+
+    this.flat = this.view.zoom >= MAP_CFG.switchZoom;
+    this.stage.classList.toggle('is-flat', this.flat);
+    this.stage.classList.toggle('is-near', this.view.zoom >= 3.5);
+
+    if (this.flat) {
+      this.drawFlatBackground(ctx);
+      this.updateTiles();
+      this.drawFlatOverlay(octx);
+    } else {
+      this.tilePane.style.visibility = 'hidden';
+      this.drawGlobe(ctx);
+      this.drawMoon(performance.now(), this.stars?.getContext('2d'), false);
+      if (this.starsVisible) {
+        this.startStarsLoop();
+      }
+    }
+    this.updateMarkers();
+    this.cb.onView(this.view, this.minZoom, this);
+  }
+
+  /** Projects satellite Earth Mercator texture onto the 3D orthographic sphere with directional lighting */
+  renderSatelliteSphere(lam0, sp0, cp0) {
+    if (!this.earthTexture) return false;
+    const key = `${lam0.toFixed(3)}|${sp0.toFixed(3)}`;
+    if (key === this.lastSphereKey) return true;
+    this.lastSphereKey = key;
+
+    const S = this.sphereSize;
+    const half = S / 2;
+    const tex = this.earthTexture;
+    const tw = tex.width;
+    const th = tex.height;
+    const src = tex.data;
+    const dst = this.sphereImage.data;
+
+    // Sunlight direction vector (upper-left illumination)
+    const lx = -0.48;
+    const ly = -0.34;
+    const lz = 0.81;
+
+    for (let py = 0; py < S; py++) {
+      const ny = -(py - half + 0.5) / half;
+      const ny2 = ny * ny;
+      for (let px = 0; px < S; px++) {
+        const nx = (px - half + 0.5) / half;
+        const r2 = nx * nx + ny2;
+        const outIdx = (py * S + px) * 4;
+        if (r2 > 1) {
+          dst[outIdx + 3] = 0;
+          continue;
+        }
+        const nz = Math.sqrt(1 - r2);
+        const rho = Math.sqrt(r2);
+        let lat;
+        let lon;
+        if (rho < 1e-6) {
+          lat = Math.asin(sp0);
+          lon = lam0;
+        } else {
+          const c = Math.asin(rho);
+          const sc = Math.sin(c);
+          const cc = Math.cos(c);
+          lat = Math.asin(clamp(cc * sp0 + (ny * sc * cp0) / rho, -1, 1));
+          lon = lam0 + Math.atan2(nx * sc, rho * cc * cp0 - ny * sc * sp0);
+        }
+
+        const mx = ((((lon / D2R + 180) / 360) % 1) + 1) % 1;
+        const sinLat = Math.sin(clamp(lat, -85.05 * D2R, 85.05 * D2R));
+        const my = clamp(0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI), 0, 0.9999);
+
+        const tx = Math.floor(mx * (tw - 1));
+        const ty = Math.floor(my * (th - 1));
+        const sIdx = (ty * tw + tx) * 4;
+
+        // Diffuse sunlight + soft ambient + subtle blue atmospheric limb scattering
+        const ndotl = Math.max(0, nx * lx - ny * ly + nz * lz);
+        const light = 0.28 + 0.85 * Math.pow(ndotl, 0.85);
+        const limb = Math.pow(1 - nz, 2.4);
+
+        dst[outIdx] = Math.min(255, src[sIdx] * light + limb * 58);
+        dst[outIdx + 1] = Math.min(255, src[sIdx + 1] * light + limb * 136);
+        dst[outIdx + 2] = Math.min(255, src[sIdx + 2] * light + limb * 235);
+        dst[outIdx + 3] = 255;
+      }
+    }
+    this.sphereCtx.putImageData(this.sphereImage, 0, 0);
+    return true;
+  }
+
+  traceGlobe(ctx, layer, g, fill) {
+    const { R, lam0, sp0, cp0, cx, cy } = g;
+    const buf = this._buf || (this._buf = new Float64Array(20000));
+    for (const r of layer) {
+      const n = r.n;
+      let any = false;
+      if (fill) {
+        for (let i = 0; i < n; i++) {
+          const dl = r.lam[i] - lam0;
+          const cdl = Math.cos(dl);
+          const cp = r.cosp[i];
+          const sp = r.sinp[i];
+          let x = cp * Math.sin(dl);
+          let y = cp0 * sp - sp0 * cp * cdl;
+          if (sp0 * sp + cp0 * cp * cdl < 0) {
+            const l = Math.hypot(x, y) || 1;
+            x /= l;
+            y /= l;
+          } else {
+            any = true;
+          }
+          buf[i * 2] = cx + R * x;
+          buf[i * 2 + 1] = cy - R * y;
+        }
+        if (!any) continue;
+        ctx.moveTo(buf[0], buf[1]);
+        for (let i = 1; i < n; i++) ctx.lineTo(buf[i * 2], buf[i * 2 + 1]);
+        ctx.closePath();
+      } else {
+        let pen = false;
+        for (let i = 0; i < n; i++) {
+          const dl = r.lam[i] - lam0;
+          const cdl = Math.cos(dl);
+          const cp = r.cosp[i];
+          const sp = r.sinp[i];
+          if (sp0 * sp + cp0 * cp * cdl < 0) {
+            pen = false;
+            continue;
+          }
+          const X = cx + R * cp * Math.sin(dl);
+          const Y = cy - R * (cp0 * sp - sp0 * cp * cdl);
+          if (pen) ctx.lineTo(X, Y);
+          else {
+            ctx.moveTo(X, Y);
+            pen = true;
+          }
+        }
+      }
+    }
+  }
+
+  drawGlobe(ctx) {
+    const g = this.globe();
+    const { R, cx, cy, lam0, sp0, cp0 } = g;
+    const z = this.view.zoom;
+    const G = this.geo;
+
+    // Outer realistic atmospheric Fresnel halo
+    const atm = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.15);
+    atm.addColorStop(0, 'rgba(64, 169, 255, 0.55)');
+    atm.addColorStop(0.5, 'rgba(36, 120, 218, 0.22)');
+    atm.addColorStop(1, 'rgba(10, 45, 95, 0)');
+    ctx.fillStyle = atm;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.15, 0, TAU);
+    ctx.fill();
+
+    const hasSat = this.renderSatelliteSphere(lam0, sp0, cp0);
+
+    if (hasSat) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, TAU);
+      ctx.clip();
+      ctx.drawImage(this.sphereCanvas, cx - R, cy - R, R * 2, R * 2);
+
+      // Subtle country borders and bright Colombia + Tolima focus
+      ctx.beginPath();
+      this.traceGlobe(ctx, G.borders, g, false);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      this.traceGlobe(ctx, G.colombia, g, true);
+      ctx.fillStyle = 'rgba(127, 206, 29, 0.18)';
+      ctx.fill('evenodd');
+      ctx.strokeStyle = '#7FCE1D';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      const da = smooth(2.8, 3.8, z);
+      if (da > 0) {
+        ctx.beginPath();
+        this.traceGlobe(ctx, G.deps, g, false);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.32 * da})`;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+
+        ctx.beginPath();
+        this.traceGlobe(ctx, G.tolima, g, true);
+        ctx.fillStyle = `rgba(127, 206, 29, ${0.35 * da})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.9 * da})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // Rich biome-shaded fallback while satellite tiles load or offline
+      const oc = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.35, R * 0.1, cx, cy, R);
+      oc.addColorStop(0, '#1D5E96');
+      oc.addColorStop(0.65, '#0F3A68');
+      oc.addColorStop(1, '#061C38');
+      ctx.fillStyle = oc;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, TAU);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R + 0.5, 0, TAU);
+      ctx.clip();
+
+      const landGrad = ctx.createLinearGradient(cx, cy - R, cx, cy + R);
+      landGrad.addColorStop(0, '#D8E3E8');
+      landGrad.addColorStop(0.22, '#5F7F52');
+      landGrad.addColorStop(0.5, '#3C6E3B');
+      landGrad.addColorStop(0.78, '#6F8B58');
+      landGrad.addColorStop(1, '#D8E3E8');
+
+      ctx.beginPath();
+      this.traceGlobe(ctx, G.land, g, true);
+      ctx.fillStyle = landGrad;
+      ctx.fill('evenodd');
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+
+      ctx.beginPath();
+      this.traceGlobe(ctx, G.borders, g, false);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      this.traceGlobe(ctx, G.colombia, g, true);
+      ctx.fillStyle = 'rgba(127, 206, 29, 0.35)';
+      ctx.fill('evenodd');
+      ctx.strokeStyle = '#7FCE1D';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Inner atmospheric rim & night-side terminator shadow
+    const rim = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.35, cx, cy, R);
+    rim.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+    rim.addColorStop(0.7, 'rgba(4, 24, 52, 0.06)');
+    rim.addColorStop(0.95, 'rgba(4, 20, 46, 0.42)');
+    rim.addColorStop(1, 'rgba(125, 205, 255, 0.48)');
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, TAU);
+    ctx.fill();
+
+    this.label(ctx, 'Colombia', -72.4, 7.4, smooth(3.0, 3.6, z) * (1 - smooth(5.6, 6.4, z)), 15, true);
+    this.label(ctx, 'Tolima', -75.05, 3.75, smooth(3.5, 4.2, z) * (1 - smooth(8.8, 9.6, z)), 13, true);
+  }
+
+  label(ctx, text, lon, lat, alpha, size, lightText = false) {
+    if (alpha <= 0.02) return;
+    const p = this.project(lon, lat);
+    if (!p.v) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `700 ${size}px Figtree, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = lightText ? 'rgba(2, 18, 38, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, p.x, p.y);
+    ctx.fillStyle = lightText ? '#FFFFFF' : '#073B70';
+    ctx.fillText(text, p.x, p.y);
+    ctx.restore();
+  }
+
+  tracePlane(ctx, layer, m, closed, vb) {
+    for (const r of layer) {
+      const b = r.bbox;
+      if (b[2] < vb[0] || b[0] > vb[2] || b[3] < vb[1] || b[1] > vb[3]) continue;
+      ctx.moveTo(r.mx[0] * m.ws - m.ox, r.my[0] * m.ws - m.oy);
+      for (let i = 1; i < r.n; i++) ctx.lineTo(r.mx[i] * m.ws - m.ox, r.my[i] * m.ws - m.oy);
+      if (closed) ctx.closePath();
+    }
+  }
+
+  /** Drawn BEHIND map tiles so tiles are immediately visible as soon as each one loads */
+  drawFlatBackground(ctx) {
+    const m = this.plane();
+    const z = this.view.zoom;
+    const G = this.geo;
+    const tl = this.unproject(0, 0);
+    const br = this.unproject(this.W, this.H);
+    const vb = [tl.lon - 1, br.lat - 1, br.lon + 1, tl.lat + 1];
+
+    ctx.fillStyle = this.provider === 1 ? '#0E2439' : '#DFECEF';
+    ctx.fillRect(0, 0, this.W, this.H);
+    ctx.beginPath();
+    this.tracePlane(ctx, G.land, m, true, vb);
+    ctx.fillStyle = this.provider === 1 ? '#29402E' : '#F3F2EC';
+    ctx.fill('evenodd');
+    if (this.tilesFailed && z >= 9) {
+      this.drawOfflineCity(ctx, m);
+    }
+  }
+
+  /** Transparent vector border overlay drawn ON TOP of tiles (never blocks street imagery) */
+  drawFlatOverlay(ctx) {
+    const m = this.plane();
+    const z = this.view.zoom;
+    const G = this.geo;
+    const tl = this.unproject(0, 0);
+    const br = this.unproject(this.W, this.H);
+    const vb = [tl.lon - 1, br.lat - 1, br.lon + 1, tl.lat + 1];
+
+    const ca = 1 - smooth(7.4, 8.6, z);
+    if (ca > 0) {
+      ctx.beginPath();
+      this.tracePlane(ctx, G.colombia, m, true, vb);
+      ctx.strokeStyle = `rgba(39, 167, 25, ${ca})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+
+    const dpa = 1 - smooth(8.4, 9.6, z);
+    if (dpa > 0) {
+      ctx.beginPath();
+      this.tracePlane(ctx, G.deps, m, false, vb);
+      ctx.strokeStyle = `rgba(7, 59, 112, ${0.4 * dpa})`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const ta = 1 - smooth(10.2, 11.4, z);
+    if (ta > 0) {
+      ctx.beginPath();
+      this.tracePlane(ctx, G.tolima, m, true, vb);
+      ctx.fillStyle = `rgba(127, 206, 29, ${0.14 * ta})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(28, 122, 18, ${0.85 * ta})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    this.label(ctx, 'Colombia', -72.4, 7.4, 1 - smooth(5.6, 6.4, z), 15, this.provider === 1);
+    this.label(ctx, 'Tolima', -75.05, 3.75, 1 - smooth(8.8, 9.6, z), 14, this.provider === 1);
+  }
+
+  drawOfflineCity(ctx, m) {
+    const z = this.view.zoom;
+    const step = z > 14 ? 0.002 : z > 12 ? 0.01 : 0.05;
+    const tl = this.unproject(0, 0);
+    const br = this.unproject(this.W, this.H);
+    ctx.beginPath();
+    for (let lo = Math.floor(tl.lon / step) * step; lo <= br.lon; lo += step) {
+      const x = lonToX(lo) * m.ws - m.ox;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, this.H);
+    }
+    for (let la = Math.floor(br.lat / step) * step; la <= tl.lat; la += step) {
+      const y = latToY(la) * m.ws - m.oy;
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.W, y);
+    }
+    ctx.strokeStyle = 'rgba(7,59,112,.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (z < 12) return;
+    for (const [name, c] of Object.entries(BARRIOS_IBAGUE)) {
+      const p = this.project(c.lon, c.lat);
+      const r = 600 / ((156543.03 * Math.cos(c.lat * D2R)) / Math.pow(2, z));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, TAU);
+      ctx.fillStyle = 'rgba(39,167,25,.08)';
+      ctx.fill();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(39,167,25,.45)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (z >= 12.8) {
+        ctx.font = '600 12px Figtree, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(7,59,112,.8)';
+        ctx.fillText(name, p.x, p.y - r - 6);
+      }
+    }
+  }
+
+  initStarfield() {
+    let s = 17;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const tints = ['255,255,255', '255,255,255', '207,232,255', '224,244,255', '255,241,218'];
+    const list = [];
+    for (let i = 0; i < 210; i++) {
+      const tier = i < 115 ? 0 : i < 190 ? 1 : 2;
+      list.push({
+        nx: rnd(),
+        ny: rnd(),
+        depth: tier,
+        r: tier === 0 ? 0.45 + rnd() * 0.55 : tier === 1 ? 0.85 + rnd() * 0.7 : 1.35 + rnd() * 0.85,
+        baseAlpha: tier === 0 ? 0.2 + rnd() * 0.25 : tier === 1 ? 0.38 + rnd() * 0.35 : 0.65 + rnd() * 0.32,
+        speed: 0.7 + rnd() * 2.1,
+        phase: rnd() * TAU,
+        tint: tints[Math.floor(rnd() * tints.length)],
+      });
+    }
+    this.starList = list;
+  }
+
+  startStarsLoop() {
+    if (this.starRaf || this.destroyed) return;
+    const tick = (now) => {
+      if (this.destroyed || this.flat || !this.starsVisible) {
+        this.starRaf = 0;
+        return;
+      }
+      this.drawStarsFrame(now);
+      this.starRaf = requestAnimationFrame(tick);
+    };
+    this.starRaf = requestAnimationFrame(tick);
+  }
+
+  stopStarsLoop() {
+    if (this.starRaf) {
+      cancelAnimationFrame(this.starRaf);
+      this.starRaf = 0;
+    }
+  }
+
+  drawStars() {
+    const c = this.stars;
+    const d = this.dpr;
+    c.width = Math.round(this.W * d);
+    c.height = Math.round(this.H * d);
+    this.drawStarsFrame(performance.now());
+  }
+
+  drawStarsFrame(now) {
+    const c = this.stars;
+    if (!c || !this.W || !this.H) return;
+    const ctx = c.getContext('2d');
+    const d = this.dpr;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.clearRect(0, 0, this.W, this.H);
+
+    // Subtle cosmic nebula glow anchored behind the globe
+    const gcx = this.cx();
+    const gcy = this.cy();
+    const nebRadius = Math.max(this.W, this.H) * 0.55;
+    const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
+    neb.addColorStop(0, 'rgba(8, 120, 206, 0.16)');
+    neb.addColorStop(0.45, 'rgba(18, 72, 138, 0.08)');
+    neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, this.W, this.H);
+
+    // Zoom warp intensity (active only during inward flight)
+    const dz = this.anim ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
+    this.prevStarZoom = this.view.zoom;
+    this.starWarp = clamp(this.starWarp * 0.82 + dz * 14, 0, 1);
+
+    const tSec = now * 0.001;
+    const desktopMode = isDesktop();
+    const lonShift = (this.view.lon / 180) * 32;
+    const latShift = (this.view.lat / 90) * 16;
+    const zoomScale = 1 + Math.max(0, this.view.zoom - this.minZoom) * 0.055;
+
+    for (let i = 0; i < this.starList.length; i++) {
+      const st = this.starList[i];
+      const depthFactor = st.depth === 0 ? 0.35 : st.depth === 1 ? 0.78 : 1.3;
+
+      // Continuous real space drift across 3 depth layers (independent of mouse cursor)
+      const driftX = -tSec * (5 + st.depth * 11);
+      const driftY = tSec * (1.2 + st.depth * 2.5);
+
+      let sx = st.nx * this.W + driftX + lonShift * depthFactor;
+      let sy = st.ny * this.H + driftY - latShift * depthFactor;
+
+      sx = gcx + (sx - gcx) * zoomScale;
+      sy = gcy + (sy - gcy) * zoomScale;
+
+      sx = ((sx % this.W) + this.W) % this.W;
+      sy = ((sy % this.H) + this.H) % this.H;
+
+      const textCalm = desktopMode && sx < this.W * 0.43 ? 0.58 : 1;
+      const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * st.speed * 1.35 + st.phase));
+      const alpha = clamp(st.baseAlpha * twinkle * textCalm, 0.1, 1);
+
+      if (this.starWarp > 0.08) {
+        const dx = sx - gcx;
+        const dy = sy - gcy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const streakLen = (5 + st.depth * 8) * this.starWarp;
+        ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = st.r * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (dx / dist) * streakLen, sy + (dy / dist) * streakLen);
+        ctx.stroke();
+        continue;
+      }
+
+      if (st.depth === 2) {
+        const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, st.r * 4.8);
+        halo.addColorStop(0, `rgba(${st.tint},${(alpha * 0.65).toFixed(3)})`);
+        halo.addColorStop(1, `rgba(${st.tint},0)`);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.r * 4.8, 0, TAU);
+        ctx.fill();
+
+        if (twinkle > 0.68 && textCalm > 0.8) {
+          const glint = st.r * 4.0 * ((twinkle - 0.68) / 0.32);
+          ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.75).toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(sx - glint, sy);
+          ctx.lineTo(sx + glint, sy);
+          ctx.moveTo(sx, sy - glint);
+          ctx.lineTo(sx, sy + glint);
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = `rgba(${st.tint},${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, st.r, 0, TAU);
+      ctx.fill();
+    }
+
+    // Periodic shooting stars biased to upper/right sky
+    if (this.starsVisible && !this.flat) {
+      if (now >= this.nextShootAt) {
+        this.nextShootAt = now + 2600 + Math.random() * 2800;
+        const startX = this.W * ((desktopMode ? 0.42 : 0.15) + Math.random() * 0.5);
+        const startY = this.H * (0.06 + Math.random() * 0.34);
+        const angle = (22 + Math.random() * 20) * D2R;
+        const speed = 560 + Math.random() * 240;
+        this.shootingStars.push({
+          x: startX,
+          y: startY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          born: now,
+          life: 720,
+          len: 85 + Math.random() * 45,
+        });
+      }
+
+      for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+        const sh = this.shootingStars[i];
+        const age = now - sh.born;
+        if (age >= sh.life) {
+          this.shootingStars.splice(i, 1);
+          continue;
+        }
+        const prog = age / sh.life;
+        const fade = prog < 0.2 ? prog / 0.2 : 1 - (prog - 0.2) / 0.8;
+        const px = sh.x + sh.vx * (age * 0.001);
+        const py = sh.y + sh.vy * (age * 0.001);
+        const mag = Math.hypot(sh.vx, sh.vy) || 1;
+        const tx = px - (sh.vx / mag) * sh.len;
+        const ty = py - (sh.vy / mag) * sh.len;
+
+        const grad = ctx.createLinearGradient(tx, ty, px, py);
+        grad.addColorStop(0, 'rgba(127, 206, 29, 0)');
+        grad.addColorStop(0.5, `rgba(180, 228, 255, ${(fade * 0.5).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(255, 255, 255, ${(fade * 0.98).toFixed(3)})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+    }
+
+    // Periodic orbiting Moon passing around the Earth
+    this.drawMoon(now, ctx, true);
+  }
+
+  /** Renders a subtle 3D Moon that periodically orbits around the Earth globe */
+  drawMoon(now, starsCtx, clearOverlay = true) {
+    if (this.destroyed || this.flat) return;
+    const d = this.dpr;
+    if (clearOverlay && this.octx) {
+      this.octx.setTransform(d, 0, 0, d, 0, 0);
+      this.octx.clearRect(0, 0, this.W, this.H);
+    }
+
+    const zoomFade = 1 - smooth(this.minZoom + 0.55, this.minZoom + 1.35, this.view.zoom);
+    if (zoomFade <= 0.01) return;
+
+    const cycleSec = 36;
+    const activeSec = 24;
+    const elapsed = (now - this.moonEpoch) * 0.001 + 2.0;
+    const phaseTime = ((elapsed % cycleSec) + cycleSec) % cycleSec;
+    if (phaseTime >= activeSec) return;
+
+    const p = phaseTime / activeSec;
+    const edgeFade = smooth(0, 0.08, p) * (1 - smooth(0.92, 1, p));
+    const alpha = zoomFade * edgeFade;
+    if (alpha <= 0.01) return;
+
+    const g = this.globe();
+    const orbitProgress = lerp(p, easeInOut(p), 0.35);
+    const angle = lerp(1.16 * Math.PI, -0.84 * Math.PI, orbitProgress);
+    const orbitX = Math.cos(angle);
+    const orbitZ = Math.sin(angle); // > 0 in front of Earth, <= 0 behind Earth
+
+    // Wide astronomical orbit adapted safely to desktop & mobile bounds
+    const rx = Math.min(g.R * 2.08, Math.max(g.R * 1.48, this.W * 0.42));
+    const ry = g.R * 0.56;
+    const tilt = -0.26;
+    const px0 = orbitX * rx;
+    const py0 = orbitZ * ry;
+    const mx = g.cx + px0 * Math.cos(tilt) - py0 * Math.sin(tilt);
+    const my = g.cy + px0 * Math.sin(tilt) + py0 * Math.cos(tilt);
+    const moonR = clamp(g.R * 0.068 * (0.76 + 0.36 * ((orbitZ + 1) * 0.5)), 8, 18);
+
+    const targetCtx = orbitZ > 0 ? this.octx : starsCtx;
+    if (!targetCtx) return;
+
+    targetCtx.save();
+    targetCtx.setTransform(d, 0, 0, d, 0, 0);
+
+    // Subtle crisp lunar corona matching upper-left illumination
+    const halo = targetCtx.createRadialGradient(
+      mx - moonR * 0.25,
+      my - moonR * 0.25,
+      moonR * 0.7,
+      mx,
+      my,
+      moonR * 2.4
+    );
+    halo.addColorStop(0, `rgba(226, 232, 240, ${(0.34 * alpha).toFixed(3)})`);
+    halo.addColorStop(0.45, `rgba(186, 230, 253, ${(0.12 * alpha).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+    targetCtx.fillStyle = halo;
+    targetCtx.beginPath();
+    targetCtx.arc(mx, my, moonR * 2.4, 0, TAU);
+    targetCtx.fill();
+
+    // Draw cached photorealistic lunar sphere sprite
+    const sprite = this.getMoonSprite();
+    targetCtx.globalAlpha = alpha;
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
+    targetCtx.drawImage(sprite, mx - moonR, my - moonR, moonR * 2, moonR * 2);
+
+    targetCtx.restore();
+  }
+
+  /** Builds a cached procedural 3D-lit lunar sphere sprite (Lommel-Seeliger + basalt maria + craters) */
+  getMoonSprite() {
+    if (this.moonSprite) return this.moonSprite;
+
+    const S = 96;
+    const half = S / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    const dst = img.data;
+
+    // Upper-left sunlight matching Earth's satellite illumination
+    const lx = -0.52;
+    const ly = -0.34;
+    const lz = 0.78;
+
+    // Deterministic value noise for lunar highlands vs maria
+    const hash = (ix, iy) => {
+      const h = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    const vnoise = (x, y) => {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = hash(ix, iy);
+      const b = hash(ix + 1, iy);
+      const c = hash(ix, iy + 1);
+      const d = hash(ix + 1, iy + 1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    };
+    const fbm = (x, y) =>
+      0.55 * vnoise(x, y) + 0.3 * vnoise(x * 2.1 + 3.1, y * 2.1 + 1.7) + 0.15 * vnoise(x * 4.7, y * 4.7);
+
+    // Distinct impact craters: [nx, ny, radius, brightRays]
+    const craters = [
+      [-0.3, -0.22, 0.14, false],
+      [0.2, -0.32, 0.11, false],
+      [-0.08, 0.34, 0.15, true],
+      [0.36, 0.12, 0.09, false],
+      [-0.44, 0.16, 0.08, false],
+      [0.06, -0.05, 0.07, false],
+      [-0.22, 0.06, 0.06, false],
+    ];
+
+    for (let py = 0; py < S; py++) {
+      const ny = -(py - half + 0.5) / (half - 1);
+      for (let px = 0; px < S; px++) {
+        const nx = (px - half + 0.5) / (half - 1);
+        const r2 = nx * nx + ny * ny;
+        const idx = (py * S + px) * 4;
+        if (r2 > 1) {
+          dst[idx + 3] = 0;
+          continue;
+        }
+        const nz = Math.sqrt(1 - r2);
+        // Spherical surface coords for realistic curvature near limb
+        const u = Math.asin(clamp(nx / Math.max(Math.sqrt(1 - ny * ny), 0.05), -1, 1));
+        const v = Math.asin(clamp(ny, -1, 1));
+
+        // Large-scale lunar maria (dark basalt plains biased to upper/right nearside)
+        const mareNoise = fbm(u * 2.2 + 1.4, v * 2.2 - 0.6);
+        const detail = fbm(u * 7.5 - 2.1, v * 7.5 + 4.3);
+        let albedo = 0.72 + (mareNoise - 0.5) * 0.44 + (detail - 0.5) * 0.14;
+        if (mareNoise < 0.46) {
+          albedo *= 0.72;
+        }
+
+        // Subtle crater basins + bright ejecta rims
+        for (const [cxOff, cyOff, cr, rays] of craters) {
+          const dist = Math.hypot(nx - cxOff, ny - cyOff) / cr;
+          if (dist < 1.25) {
+            if (dist < 0.75) {
+              albedo *= 0.84 + 0.14 * dist;
+            } else if (dist < 1.05) {
+              albedo *= 1.14;
+            }
+          } else if (rays && dist < 2.2) {
+            albedo += 0.08 * (1 - (dist - 1.25) / 0.95);
+          }
+        }
+
+        albedo = clamp(albedo, 0.34, 0.98);
+
+        // Lommel-Seeliger + Lambertian regolith reflectance + subtle earthshine on night side
+        const ndotl = Math.max(0, nx * lx - ny * ly + nz * lz);
+        const lommel = ndotl > 0 ? ndotl / (ndotl + Math.max(nz, 0.08) * 0.55) : 0;
+        const sunTerm = Math.pow(ndotl, 0.65) * 0.45 + lommel * 0.68;
+        const earthshine = 0.055;
+        const lit = earthshine + sunTerm;
+
+        // Warm neutral sunlit regolith + cool earthshine tint in deep shadow
+        const rCol = Math.min(255, Math.round(albedo * (238 * lit + 6)));
+        const gCol = Math.min(255, Math.round(albedo * (241 * lit + 10)));
+        const bCol = Math.min(255, Math.round(albedo * (247 * lit + 18)));
+
+        // Anti-aliased soft edge over outer 1px
+        const edgeAA = r2 > 0.94 ? clamp((1 - r2) / 0.06, 0, 1) : 1;
+
+        dst[idx] = rCol;
+        dst[idx + 1] = gCol;
+        dst[idx + 2] = bCol;
+        dst[idx + 3] = Math.round(255 * edgeAA);
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    this.moonSprite = canvas;
+    return canvas;
+  }
+
+  tileUrl(prov, z, x, y) {
+    const n = 1 << z;
+    const nx = ((x % n) + n) % n;
+    const sub = prov.subdomains ? prov.subdomains[(nx + y) % prov.subdomains.length] : '';
+    return prov.url
+      .replace('{s}', sub)
+      .replace('{z}', z)
+      .replace('{x}', nx)
+      .replace('{y}', y);
+  }
+
+  updateTiles() {
+    if (this.tilesFailed) {
+      this.tilePane.style.visibility = 'hidden';
+      this.cb.onTileLoading(false);
+      return;
+    }
+    this.tilePane.style.visibility = 'visible';
+    const prov = TILE_PROVIDERS[this.provider];
+    const z = this.view.zoom;
+    const tz = clamp(Math.round(z), 0, prov.maxZoom);
+    const scale = Math.pow(2, z - tz);
+    const n = 1 << tz;
+    const cx = lonToX(this.view.lon) * 256 * n;
+    const cy = latToY(this.view.lat) * 256 * n;
+    const ox = this.cx();
+    const oy = this.cy();
+    const x0 = Math.floor((cx - ox / scale) / 256);
+    const x1 = Math.floor((cx + (this.W - ox) / scale) / 256);
+    const y0 = Math.max(0, Math.floor((cy - oy / scale) / 256));
+    const y1 = Math.min(n - 1, Math.floor((cy + (this.H - oy) / scale) / 256));
+    const need = new Set();
+    let visible = 0;
+    let loaded = 0;
+    const size = 256 * scale;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const key = `${this.provider}/${tz}/${x}/${y}`;
+        need.add(key);
+        let t = this.tiles.get(key);
+        if (!t) t = this.makeTile(key, prov, tz, x, y);
+        visible++;
+        if (t.loaded) loaded++;
+        this.placeTile(t, (x * 256 - cx) * scale + ox, (y * 256 - cy) * scale + oy, size, 2);
+      }
+    }
+    const complete = loaded === visible;
+    for (const [key, t] of this.tiles) {
+      if (need.has(key)) continue;
+      if (complete || !t.loaded || this.tiles.size > 260) {
+        this.removeTile(key, t);
+        continue;
+      }
+      const s2 = Math.pow(2, z - t.z);
+      const n2 = 1 << t.z;
+      const cx2 = lonToX(this.view.lon) * 256 * n2;
+      const cy2 = latToY(this.view.lat) * 256 * n2;
+      const left = (t.x * 256 - cx2) * s2 + ox;
+      const top = (t.y * 256 - cy2) * s2 + oy;
+      const sz = 256 * s2;
+      if (left > this.W || top > this.H || left + sz < 0 || top + sz < 0) {
+        this.removeTile(key, t);
+        continue;
+      }
+      this.placeTile(t, left, top, sz, 1);
+    }
+    this.cb.onTileLoading(!complete);
+  }
+
+  placeTile(t, left, top, size, zi) {
+    const s = size / 256;
+    t.img.style.transform = `translate3d(${left.toFixed(2)}px,${top.toFixed(2)}px,0) scale(${(s * 1.002).toFixed(5)})`;
+    if (t.zi !== zi) {
+      t.img.style.zIndex = zi;
+      t.zi = zi;
+    }
+  }
+
+  makeTile(key, prov, z, x, y) {
+    const img = new Image();
+    img.className = 'ir-tile';
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.referrerPolicy = 'strict-origin-when-cross-origin';
+    const t = { img, z, x, y, loaded: false };
+    img.onload = () => {
+      if (this.destroyed) return;
+      t.loaded = true;
+      img.classList.add('is-loaded');
+      this.tileOk++;
+      this.requestRender();
+    };
+    img.onerror = () => {
+      if (this.destroyed) return;
+      img.style.visibility = 'hidden';
+      this.tileErr++;
+      this.onTileError();
+    };
+    img.src = this.tileUrl(prov, z, x, y);
+    this.tilePane.appendChild(img);
+    this.tiles.set(key, t);
+    return t;
+  }
+
+  removeTile(key, t) {
+    t.img.onload = null;
+    t.img.onerror = null;
+    t.img.removeAttribute('src');
+    t.img.remove();
+    this.tiles.delete(key);
+  }
+
+  clearTiles() {
+    for (const [k, t] of this.tiles) this.removeTile(k, t);
+  }
+
+  onTileError() {
+    if (this.tileOk > 0 || this.tileErr < 4) return;
+    this.clearTiles();
+    this.tileErr = 0;
+    const next = (this.provider + 1) % TILE_PROVIDERS.length;
+    if (next === 0) {
+      this.tilesFailed = true;
+      this.cb.onTileStatus('failed', TILE_PROVIDERS[0]);
+    } else {
+      this.provider = next;
+      this.cb.onTileStatus('fallback', TILE_PROVIDERS[this.provider]);
+    }
+    this.requestRender();
+  }
+
+  retryTiles() {
+    this.clearTiles();
+    this.tileOk = 0;
+    this.tileErr = 0;
+    this.tilesFailed = false;
+    this.cb.onTileStatus('retry', TILE_PROVIDERS[this.provider]);
+    this.requestRender();
+  }
+
+  makeCityMarker() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ir-mk ir-mk--city';
+    b.innerHTML =
+      '<span class="ir-mk__pulse"></span><span class="ir-mk__in"><span class="ir-mk__label">Ibagué</span><span class="ir-mk__badge">0</span></span>';
+    b.addEventListener('click', () => {
+      this.stopIdleSpin();
+      this.cb.onCityMarker();
+    });
+    this.markerPane.appendChild(b);
+    return b;
+  }
+
+  setProperties(list) {
+    this.props = list;
+    const ids = new Set(list.map((p) => p.id));
+    for (const [id, el] of this.markers) {
+      if (!ids.has(id)) {
+        el.remove();
+        this.markers.delete(id);
+      }
+    }
+    list.forEach((p) => {
+      if (this.markers.has(p.id)) return;
+      const b = document.createElement('button');
+      const op = p.listing_type === 'arriendo' ? 'arriendo' : 'venta';
+      b.type = 'button';
+      b.className = `ir-mk ir-mk--${op}`;
+      const priceLabel = formatShortPrice(p.price, p.location_country, op);
+      b.setAttribute('aria-label', `${p.title || ''} ${priceLabel}`);
+      b.innerHTML = `<span class="ir-mk__base"></span><span class="ir-mk__in"><span class="ir-mk__dot"></span>${priceLabel}</span>`;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.cb.onMarkerClick(p.id);
+      });
+      this.markerPane.appendChild(b);
+      this.markers.set(p.id, b);
+    });
+    this.requestRender();
+  }
+
+  setSelected(id) {
+    this.selectedId = id;
+    this.markers.forEach((el, k) => el.classList.toggle('is-selected', k === id));
+    this.requestRender();
+  }
+
+  updateMarkers() {
+    const z = this.view.zoom;
+    const showProps =
+      z >= MAP_CFG.showPropertiesFrom || this.props.some((p) => p.location_country === 'US' && z >= 4.2);
+
+    const c = this.project(IBAGUE_CENTER.lon, IBAGUE_CENTER.lat);
+    const cm = this.cityMarker;
+    const cityOn = !showProps && c.v && z >= this.minZoom - 0.01;
+    cm.classList.toggle('is-on', cityOn);
+    if (cityOn) {
+      cm.style.transform = `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,0)`;
+      const far = z < 3.4;
+      const label = far ? 'Colombia' : 'Ibagué';
+      if (cm._label !== label) {
+        cm._label = label;
+        cm.querySelector('.ir-mk__label').textContent = label;
+      }
+      const cnt = String(this.props.length);
+      if (cm._cnt !== cnt) {
+        cm._cnt = cnt;
+        cm.querySelector('.ir-mk__badge').textContent = cnt;
+      }
+    }
+
+    const pts = [];
+    this.props.forEach((p) => {
+      const el = this.markers.get(p.id);
+      if (!el) return;
+      const s = this.project(p._coords.lon, p._coords.lat);
+      const on = showProps && s.v && s.x > -60 && s.x < this.W + 60 && s.y > -60 && s.y < this.H + 60;
+      if (!on) {
+        el.classList.remove('is-on');
+        el._shown = false;
+        return;
+      }
+      pts.push({ p, el, x: s.x, y: s.y });
+    });
+
+    const compact = z < 12.2;
+    this.markerPane.classList.toggle('is-compact', compact);
+    const radius = compact ? 13 : z < 13.6 ? 46 : 0;
+    const clusters = [];
+
+    pts.forEach((pt) => {
+      if (pt.p.id === this.selectedId || radius === 0) {
+        clusters.push({ x: pt.x, y: pt.y, items: [pt] });
+        return;
+      }
+      const hit = clusters.find(
+        (cl) =>
+          cl.items[0].p.id !== this.selectedId &&
+          (compact
+            ? Math.hypot(cl.x - pt.x, cl.y - pt.y) < radius * 2
+            : Math.abs(cl.x - pt.x) < radius * 1.7 && Math.abs(cl.y - pt.y) < radius * 0.85)
+      );
+      if (hit) {
+        hit.items.push(pt);
+        hit.x = (hit.x * (hit.items.length - 1) + pt.x) / hit.items.length;
+        hit.y = (hit.y * (hit.items.length - 1) + pt.y) / hit.items.length;
+      } else {
+        clusters.push({ x: pt.x, y: pt.y, items: [pt] });
+      }
+    });
+
+    let ci = 0;
+    let stagger = 0;
+    clusters.forEach((cl) => {
+      if (cl.items.length === 1) {
+        const { el, x, y, p } = cl.items[0];
+        el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        el.style.zIndex = Math.round(y) + (p.id === this.selectedId ? 10000 : 0);
+        if (!el._shown) {
+          el._shown = true;
+          el.classList.add('is-on', 'is-enter');
+          el.style.setProperty('--d', `${stagger++ * 40}ms`);
+          setTimeout(() => el.classList.remove('is-enter'), 900);
+        }
+        return;
+      }
+      cl.items.forEach((it) => {
+        it.el.classList.remove('is-on');
+        it.el._shown = false;
+      });
+      let el = this.clusterPool[ci];
+      if (!el) {
+        el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'ir-mk ir-mk--cluster';
+        el.innerHTML = '<span class="ir-mk__in"></span>';
+        el.addEventListener('click', () => {
+          const d = el._data;
+          if (d) this.cb.onCluster(d);
+        });
+        this.markerPane.appendChild(el);
+        this.clusterPool[ci] = el;
+      }
+      ci++;
+      el._data = { x: cl.x, y: cl.y, ids: cl.items.map((i) => i.p.id) };
+      const txt = String(cl.items.length);
+      if (el._txt !== txt) {
+        el._txt = txt;
+        el.firstChild.textContent = txt;
+      }
+      el.classList.add('is-on');
+      el.style.transform = `translate3d(${cl.x.toFixed(1)}px,${cl.y.toFixed(1)}px,0)`;
+    });
+    for (let i = ci; i < this.clusterPool.length; i++) {
+      this.clusterPool[i].classList.remove('is-on');
+    }
+  }
+}
+
+const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick, focusRequest, isPreloading = false }) => {
+  const { t, locale } = useLanguage();
+  const { isLight } = useTheme();
+  const heroRef = useRef(null);
+  const stageRef = useRef(null);
+  const surfaceRef = useRef(null);
+  const starsRef = useRef(null);
+  const canvasRef = useRef(null);
+  const overlayRef = useRef(null);
+  const tilePaneRef = useRef(null);
+  const markerPaneRef = useRef(null);
+  const engineRef = useRef(null);
+  const wheelTimerRef = useRef(null);
+
+  const [selectedId, setSelectedId] = useState(null);
+  const [activeBarrio, setActiveBarrio] = useState('all');
+  const [mapStyle, setMapStyle] = useState('street');
+  const [zoom, setZoom] = useState(2);
+  const [minZoom, setMinZoom] = useState(1.5);
+  const [altitudeText, setAltitudeText] = useState('');
+  const [tileLoading, setTileLoading] = useState(false);
+  const [tileNotice, setTileNotice] = useState('');
+  const [attribHtml, setAttribHtml] = useState('Natural Earth · Esri');
+  const [wheelHintOn, setWheelHintOn] = useState(false);
+  const [interacted, setInteracted] = useState(false);
+
+  const geo = useMemo(
+    () => ({
+      land: decodeLayer(GEO_RAW.land, 100),
+      borders: decodeLayer(GEO_RAW.borders, 100),
+      colombia: decodeLayer(GEO_RAW.colombia, 100),
+      deps: decodeLayer(GEO_RAW.deps, 1000),
+      tolima: decodeLayer(GEO_RAW.tolima, 1000),
+      graticule: makeGraticule(),
+    }),
+    []
+  );
+
+  const enrichedProps = useMemo(
+    () =>
+      properties.map((p) => ({
+        ...p,
+        _coords: resolvePropertyCoords(p),
+      })),
+    [properties]
+  );
+
+  const enrichedPropsRef = useRef(enrichedProps);
+  enrichedPropsRef.current = enrichedProps;
+
+  const selectedProperty = useMemo(
+    () => enrichedProps.find((p) => p.id === selectedId) || null,
+    [enrichedProps, selectedId]
+  );
+
+  const goLevel = (level) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.stopIdleSpin();
+    setActiveBarrio('all');
+
+    if (level === 0) {
+      setSelectedId(null);
+      engine.setSelected(null);
+      engine.flyTo({ lon: MAP_CFG.intro.lon, lat: MAP_CFG.intro.lat, zoom: engine.minZoom });
+    } else if (level === 1) {
+      setSelectedId(null);
+      engine.setSelected(null);
+      engine.flyTo(engine.fit(layerBBox(geo.colombia), 36, 6.8));
+    } else if (level === 2) {
+      setSelectedId(null);
+      engine.setSelected(null);
+      engine.flyTo(engine.fit(layerBBox(geo.tolima), 36, 9));
+    } else if (level >= 3) {
+      setSelectedId(null);
+      engine.setSelected(null);
+      const currentProps = enrichedPropsRef.current;
+      const ibagueProps = currentProps.filter((p) =>
+        String(p.location_city || '').toLowerCase().includes('ibag')
+      );
+      if (ibagueProps.length > 0) {
+        const b = [180, 90, -180, -90];
+        ibagueProps.forEach((p) => {
+          b[0] = Math.min(b[0], p._coords.lon);
+          b[1] = Math.min(b[1], p._coords.lat);
+          b[2] = Math.max(b[2], p._coords.lon);
+          b[3] = Math.max(b[3], p._coords.lat);
+        });
+        const pad = ibagueProps.length === 1 ? 0.025 : 0.012;
+        b[0] -= pad;
+        b[1] -= pad;
+        b[2] += pad;
+        b[3] += pad;
+        engine.flyTo(engine.fit(b, 40, MAP_CFG.cityMaxZoom, 80));
+      } else {
+        engine.flyTo({ lon: IBAGUE_CENTER.lon, lat: IBAGUE_CENTER.lat, zoom: 13.2 });
+      }
+    }
+  };
+
+  const jumpToBarrio = (name) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.stopIdleSpin();
+    setInteracted(true);
+    setSelectedId(null);
+    engine.setSelected(null);
+    setActiveBarrio(name);
+
+    if (name === 'all') {
+      engine.flyTo({ lon: IBAGUE_CENTER.lon, lat: IBAGUE_CENTER.lat, zoom: 13.0 }, { duration: 750 });
+      return;
+    }
+    const coords = BARRIOS_IBAGUE[name];
+    if (coords) {
+      engine.flyTo({ lon: coords.lon, lat: coords.lat, zoom: 15.0 }, { duration: 750 });
+    }
+  };
+
+  const selectProperty = (id, shouldFly = true) => {
+    const p = enrichedPropsRef.current.find((x) => x.id === id);
+    const engine = engineRef.current;
+    if (!p || !engine) return;
+    engine.stopIdleSpin();
+    setSelectedId(id);
+    engine.setSelected(id);
+    if (shouldFly) {
+      engine.flyTo(engine.centerFor(p._coords.lon, p._coords.lat, MAP_CFG.propertyZoom), {
+        duration: 850,
+      });
+    }
+  };
+
+  const jumpToUS = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.stopIdleSpin();
+    setInteracted(true);
+    setSelectedId(null);
+    engine.setSelected(null);
+    engine.flyTo({ lon: -95.7, lat: 37.1, zoom: 3.6 }, { duration: 1000 });
+  };
+
+  const handleStyleChange = (styleId) => {
+    setMapStyle(styleId);
+    const idx = styleId === 'satellite' ? 1 : 0;
+    engineRef.current?.setProvider(idx);
+  };
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const engine = new GlobeEngine({
+      stage,
+      surface: surfaceRef.current,
+      stars: starsRef.current,
+      canvas: canvasRef.current,
+      overlayCanvas: overlayRef.current,
+      tilePane: tilePaneRef.current,
+      markerPane: markerPaneRef.current,
+      geo,
+      callbacks: {
+        onInteract: () => setInteracted(true),
+        onWheelHint: () => {
+          setWheelHintOn(true);
+          clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = setTimeout(() => setWheelHintOn(false), 1600);
+        },
+        onReset: () => goLevel(0),
+        onRegion: (region) => {
+          if (region === 'colombia') goLevel(1);
+          else if (region === 'tolima') goLevel(2);
+          else goLevel(3);
+        },
+        onCityMarker: () => {
+          setInteracted(true);
+          const eng = engineRef.current;
+          if (!eng) return;
+          if (eng.view.zoom < 3.4) goLevel(1);
+          else goLevel(3);
+        },
+        onMarkerClick: (id) => selectProperty(id, true),
+        onCluster: (d) => {
+          const eng = engineRef.current;
+          if (!eng) return;
+          const items = enrichedPropsRef.current.filter((p) => d.ids.includes(p.id));
+          if (!items.length) return;
+          const b = [180, 90, -180, -90];
+          items.forEach((p) => {
+            b[0] = Math.min(b[0], p._coords.lon);
+            b[1] = Math.min(b[1], p._coords.lat);
+            b[2] = Math.max(b[2], p._coords.lon);
+            b[3] = Math.max(b[3], p._coords.lat);
+          });
+          const pad = 0.005;
+          b[0] -= pad;
+          b[1] -= pad;
+          b[2] += pad;
+          b[3] += pad;
+          eng.flyTo(eng.fit(b, 50, Math.min(MAP_CFG.maxZoom, eng.view.zoom + 2.2), 70), {
+            duration: 650,
+          });
+        },
+        onTileLoading: (loading) => setTileLoading(loading),
+        onTileStatus: (status, prov) => {
+          if (status === 'fallback') {
+            setTileNotice('noticeFallback');
+            setAttribHtml(prov.attribution);
+          } else if (status === 'failed') {
+            setTileNotice('noticeOffline');
+            setAttribHtml('Natural Earth');
+          } else {
+            setTileNotice('');
+            setAttribHtml(prov.attribution);
+          }
+        },
+        onView: (v, mz, inst) => {
+          setZoom(v.zoom);
+          setMinZoom(mz);
+          const mpp = (156543.03 * Math.cos(v.lat * D2R)) / Math.pow(2, v.zoom);
+          const alt = (mpp * (inst?.H || 600)) / 1.15;
+          const formatted =
+            alt > 10000
+              ? `${Math.round(alt / 1000).toLocaleString(locale)} km`
+              : alt > 1000
+              ? `${(alt / 1000).toFixed(1).replace('.', ',')} km`
+              : `${Math.round(alt / 10) * 10} m`;
+          setAltitudeText(formatted);
+          setAttribHtml(
+            v.zoom >= MAP_CFG.switchZoom && inst && !inst.tilesFailed
+              ? TILE_PROVIDERS[inst.provider].attribution
+              : 'Natural Earth · Esri'
+          );
+          if (heroRef.current) {
+            heroRef.current.classList.toggle('is-mid', v.zoom >= 2.75);
+            heroRef.current.classList.toggle('is-deep', v.zoom >= 3.2);
+          }
+        },
+      },
+    });
+
+    engineRef.current = engine;
+    engine.setProperties(enrichedPropsRef.current);
+
+    // Subtle initial intro rotation toward Americas / Colombia
+    const introTimer = setTimeout(() => {
+      if (engineRef.current && !engineRef.current.destroyed) {
+        engine.flyTo(
+          { lon: -74.5, lat: 6.5, zoom: Math.max(engine.minZoom + 0.15, 2.05) },
+          { duration: 1600 }
+        );
+      }
+    }, 300);
+
+    const ro = new ResizeObserver(() => engine.resize());
+    ro.observe(stage);
+
+    return () => {
+      clearTimeout(introTimer);
+      clearTimeout(wheelTimerRef.current);
+      ro.disconnect();
+      engine.destroy();
+      engineRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo]);
+
+  useEffect(() => {
+    if (engineRef.current) {
+      engineRef.current.setProperties(enrichedProps);
+      if (selectedId && !enrichedProps.some((p) => p.id === selectedId)) {
+        setSelectedId(null);
+        engineRef.current.setSelected(null);
+      }
+    }
+  }, [enrichedProps, selectedId]);
+
+  useEffect(() => {
+    if (focusRequest?.id) {
+      selectProperty(focusRequest.id, true);
+    } else if (focusRequest?.type === 'fit-all') {
+      goLevel(3);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest]);
+
+  const currentLevel = zoom < 3.4 ? 0 : zoom < 5.6 ? 1 : zoom < 8.4 ? 2 : zoom < 13.6 ? 3 : 4;
+  const pct = clamp((zoom - minZoom) / Math.max(0.1, MAP_CFG.maxZoom - minZoom), 0, 1);
+
+  const selectedIndex = selectedProperty
+    ? enrichedProps.findIndex((p) => p.id === selectedProperty.id)
+    : -1;
+
+  const cycleProperty = (delta) => {
+    if (!enrichedProps.length || selectedIndex < 0) return;
+    const nextIdx = (selectedIndex + delta + enrichedProps.length) % enrichedProps.length;
+    selectProperty(enrichedProps[nextIdx].id, true);
+  };
+
+  const hintText = !interacted
+    ? currentLevel === 0
+      ? t('map.hintGlobe')
+      : currentLevel === 1
+      ? t('map.hintColombia')
+      : currentLevel === 2
+      ? t('map.hintTolima')
+      : t('map.hintCity')
+    : '';
+
+  const crumbs = [
+    { level: 0, label: t('map.crumbEarth') },
+    { level: 1, label: 'Colombia' },
+    { level: 2, label: 'Tolima' },
+    { level: 3, label: 'Ibagué' },
+    ...(currentLevel >= 4 ? [{ level: 4, label: t('map.crumbNeighborhood') }] : []),
+  ];
+
+  const isFlatMode = zoom >= MAP_CFG.switchZoom;
+  const showBarrios = zoom >= MAP_CFG.showPropertiesFrom;
+  const showStrip = showBarrios && !selectedProperty && enrichedProps.length > 0;
+
+  const useStripScroll = (active, itemCount) => {
+    const ref = useRef(null);
+    const [arrows, setArrows] = useState({ prev: false, next: false });
+
+    const update = useCallback(() => {
+      const el = ref.current;
+      if (!el) return;
+      const prev = el.scrollLeft > 4;
+      const next = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setArrows((s) => (s.prev === prev && s.next === next ? s : { prev, next }));
+    }, []);
+
+    useEffect(() => {
+      if (!active) return;
+      const raf = requestAnimationFrame(update);
+      window.addEventListener('resize', update);
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener('resize', update);
+      };
+    }, [active, itemCount, update]);
+
+    const scrollBy = useCallback((delta) => {
+      ref.current?.scrollBy({ left: delta, behavior: 'smooth' });
+    }, []);
+
+    return { ref, arrows, update, scrollBy };
+  };
+
+  const barrioCount = Object.keys(BARRIOS_IBAGUE).length;
+  const barrioStrip = useStripScroll(showBarrios, barrioCount);
+  const propStrip = useStripScroll(showStrip, enrichedProps.length);
+
+  return (
+    <div className="bg-[#000000] overflow-hidden">
+      <motion.section
+        className="ir-globe-hero"
+        ref={heroRef}
+        id="explorar"
+        aria-label={t('map.ariaLabel')}
+        initial={{ scale: 0.97 }}
+        animate={{ scale: isPreloading ? 0.97 : 1 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="ir-globe-hero__copy">
+        <div className="ir-hero-badge">
+          <span className="ir-hero-badge__dot" aria-hidden="true" />
+          <span>{t('map.liveBadge', { count: enrichedProps.length })}</span>
+        </div>
+        <p className="ir-globe-hero__slogan">{t('brand.slogan')}</p>
+        <h1>{t('home.heroTitle')}</h1>
+        <p className="ir-globe-hero__lead">{t('home.heroSubtitle')}</p>
+        <div className="ir-globe-hero__actions">
+          <Button
+            type="button"
+            size="lg"
+            className="rounded-full bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(34,211,238,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
+            onClick={() => {
+              setInteracted(true);
+              goLevel(3);
+              onExploreClick?.();
+            }}
+          >
+            {t('map.ctaExplore')}
+          </Button>
+          <a href="#buscar">
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              className="rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
+            >
+              {t('map.ctaSearch')}
+            </Button>
+          </a>
+        </div>
+        <div className="ir-hero-quick">
+          <button
+            type="button"
+            className="ir-hero-chip"
+            onClick={() => {
+              setInteracted(true);
+              goLevel(3);
+            }}
+          >
+            Ibagué
+          </button>
+          <button
+            type="button"
+            className="ir-hero-chip"
+            onClick={() => {
+              setInteracted(true);
+              goLevel(1);
+            }}
+          >
+            Colombia
+          </button>
+          <button type="button" className="ir-hero-chip" onClick={jumpToUS}>
+            {t('map.quickUS')}
+          </button>
+        </div>
+      </div>
+
+      <div className="ir-stage" ref={stageRef}>
+        <canvas className="ir-stage__stars" ref={starsRef} aria-hidden="true" />
+        <div
+          className="ir-map-surface"
+          ref={surfaceRef}
+          tabIndex={0}
+          role="application"
+          aria-label={t('map.ariaLabel')}
+        >
+          <canvas className="ir-map-canvas" ref={canvasRef} aria-hidden="true" />
+          <div className="ir-map-tiles" ref={tilePaneRef} aria-hidden="true" />
+          <canvas className="ir-map-overlay" ref={overlayRef} aria-hidden="true" />
+        </div>
+        <div className="ir-map-markers" ref={markerPaneRef} />
+        <div className="ir-globe-hero__scrim" aria-hidden="true" />
+
+        <div className="ir-map-ui">
+          <div className="ir-crumbs">
+            <div className="ir-crumbs__row">
+              <nav className="ir-crumbs__bar ir-glass ir-glass--auto" aria-label={t('map.crumbLabel')}>
+                {crumbs.map((c, idx) => (
+                  <React.Fragment key={c.level}>
+                    {idx > 0 && <span className="ir-crumb-sep" aria-hidden="true">›</span>}
+                    <button
+                      type="button"
+                      className={`ir-crumb ${currentLevel === c.level ? 'is-current' : ''}`}
+                      onClick={() => {
+                        setInteracted(true);
+                        goLevel(c.level);
+                      }}
+                    >
+                      {c.label}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </nav>
+
+              {isFlatMode && (
+                <div className="ir-style-toggle ir-glass" role="group" aria-label="Map style">
+                  <button
+                    type="button"
+                    className={`ir-style-btn ${mapStyle === 'street' ? 'is-active' : ''}`}
+                    onClick={() => handleStyleChange('street')}
+                  >
+                    {t('map.styleStreet')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ir-style-btn ${mapStyle === 'satellite' ? 'is-active' : ''}`}
+                    onClick={() => handleStyleChange('satellite')}
+                  >
+                    {t('map.styleSatellite')}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <span className="ir-altitude ir-glass ir-glass--auto">
+              {t('map.altitude', { distance: altitudeText })}
+            </span>
+
+            {showBarrios && (
+              <div className="ir-barrio-wrap">
+                {barrioStrip.arrows.prev && (
+                  <button
+                    type="button"
+                    className="ir-barrio-arrow ir-barrio-arrow--prev"
+                    onClick={() => barrioStrip.scrollBy(-220)}
+                    aria-label={t('common.previous')}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                )}
+                <div
+                  ref={barrioStrip.ref}
+                  onScroll={barrioStrip.update}
+                  className={`ir-barrio-bar ${barrioStrip.arrows.prev ? 'has-prev' : ''} ${
+                    barrioStrip.arrows.next ? 'has-next' : ''
+                  }`}
+                  role="navigation"
+                  aria-label="Ibagué neighborhoods"
+                >
+                  <button
+                    type="button"
+                    className={`ir-barrio-pill ${activeBarrio === 'all' ? 'is-active' : ''}`}
+                    onClick={() => jumpToBarrio('all')}
+                  >
+                    {t('map.allIbague')}
+                  </button>
+                  {Object.keys(BARRIOS_IBAGUE).map((barrio) => (
+                    <button
+                      key={barrio}
+                      type="button"
+                      className={`ir-barrio-pill ${activeBarrio === barrio ? 'is-active' : ''}`}
+                      onClick={() => jumpToBarrio(barrio)}
+                    >
+                      {barrio}
+                    </button>
+                  ))}
+                </div>
+                {barrioStrip.arrows.next && (
+                  <button
+                    type="button"
+                    className="ir-barrio-arrow ir-barrio-arrow--next"
+                    onClick={() => barrioStrip.scrollBy(220)}
+                    aria-label={t('common.next')}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="ir-controls">
+            <div className="ir-ctl-group ir-glass ir-glass--auto">
+              <button
+                type="button"
+                className="ir-ctl"
+                onClick={() => {
+                  setInteracted(true);
+                  engineRef.current?.zoomBy(1);
+                }}
+                aria-label={t('map.zoomIn')}
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                className="ir-ctl"
+                onClick={() => {
+                  setInteracted(true);
+                  engineRef.current?.zoomBy(-1);
+                }}
+                aria-label={t('map.zoomOut')}
+              >
+                <Minus className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="ir-gauge ir-glass ir-glass--auto" aria-hidden="true">
+              <div className="ir-gauge__track">
+                <div className="ir-gauge__fill" style={{ height: `${Math.round(pct * 100)}%` }} />
+              </div>
+            </div>
+            <div className="ir-ctl-group ir-glass ir-glass--auto">
+              <button
+                type="button"
+                className="ir-ctl"
+                onClick={() => {
+                  setInteracted(true);
+                  goLevel(3);
+                }}
+                aria-label={t('map.goCity')}
+                title={t('map.goCity')}
+              >
+                <Crosshair className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                className="ir-ctl"
+                onClick={() => {
+                  setInteracted(true);
+                  goLevel(0);
+                }}
+                aria-label={t('map.resetGlobe')}
+                title={t('map.resetGlobe')}
+              >
+                <Globe className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {tileLoading && isFlatMode && (
+            <div className="ir-tile-loading ir-glass" aria-hidden="true">
+              <span className="ir-spinner" />
+              <span>{t('map.loadingStreets')}</span>
+            </div>
+          )}
+
+          {tileNotice && (
+            <div className="ir-notice ir-glass" role="status">
+              <span>{t(`map.${tileNotice}`)}</span>
+              <button type="button" onClick={() => engineRef.current?.retryTiles()}>
+                {t('map.retry')}
+              </button>
+            </div>
+          )}
+
+          {hintText && !selectedProperty && (
+            <p className="ir-map-hint ir-glass ir-glass--auto">{hintText}</p>
+          )}
+
+          <div className={`ir-wheel-hint ${wheelHintOn ? 'is-on' : ''}`} aria-hidden="true">
+            {t('map.wheelHint')}
+          </div>
+
+          {showStrip && (
+            <div className="ir-strip-wrap">
+              {propStrip.arrows.prev && (
+                <button
+                  type="button"
+                  className="ir-strip-arrow ir-strip-arrow--prev"
+                  onClick={() => propStrip.scrollBy(-310)}
+                  aria-label={t('common.previous')}
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <div
+                ref={propStrip.ref}
+                className={`ir-strip ${propStrip.arrows.prev ? 'has-prev' : ''} ${
+                  propStrip.arrows.next ? 'has-next' : ''
+                }`}
+                onScroll={propStrip.update}
+                aria-label={t('map.stripLabel')}
+              >
+                {enrichedProps.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="ir-mini"
+                    onClick={() => selectProperty(p.id, true)}
+                  >
+                    <img
+                      src={getPropertyImage(p)}
+                      alt={p.title || ''}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = FALLBACK_IMAGE;
+                      }}
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-bold text-sm text-navy truncate">
+                        {formatFullPrice(p.price, p.location_country)}
+                      </span>
+                      <span className="block text-xs text-muted-foreground truncate">
+                        {p.location_neighborhood || p.location_city} · {p.bedrooms || 0} {t('map.bedsShort')}
+                      </span>
+                      <span
+                        className={`inline-block text-[11px] font-bold mt-0.5 ${
+                          isLight
+                            ? p.listing_type === 'arriendo'
+                              ? 'text-brand-blue'
+                              : 'text-brand-green-ink'
+                            : p.listing_type === 'arriendo'
+                            ? 'text-amber-300'
+                            : 'text-cyan-400'
+                        }`}
+                      >
+                        {p.listing_type === 'arriendo' ? t('detail.rent') : t('detail.sale')}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {propStrip.arrows.next && (
+                <button
+                  type="button"
+                  className="ir-strip-arrow ir-strip-arrow--next"
+                  onClick={() => propStrip.scrollBy(310)}
+                  aria-label={t('common.next')}
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {selectedProperty && (
+            <article className="ir-map-card" aria-live="polite">
+              <div className="relative">
+                <img
+                  src={getPropertyImage(selectedProperty)}
+                  alt={selectedProperty.title || ''}
+                  className="w-full h-36 md:h-44 object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = FALLBACK_IMAGE;
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(null);
+                    engineRef.current?.setSelected(null);
+                  }}
+                  aria-label={t('map.closeCard')}
+                  className={`absolute right-2.5 top-2.5 w-9 h-9 rounded-full backdrop-blur-md shadow-md flex items-center justify-center transition-colors ${
+                    isLight
+                      ? 'bg-white/95 text-[#073B70] hover:bg-white'
+                      : 'bg-black/75 border border-white/15 text-white hover:bg-black hover:border-cyan-400/50'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                <div className="absolute left-3 top-3 flex gap-1.5">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold shadow ${
+                      isLight
+                        ? selectedProperty.listing_type === 'arriendo'
+                          ? 'bg-brand-blue text-white'
+                          : 'bg-primary text-white'
+                        : selectedProperty.listing_type === 'arriendo'
+                        ? 'bg-amber-400 text-black'
+                        : 'bg-cyan-400 text-black'
+                    }`}
+                  >
+                    {selectedProperty.listing_type === 'arriendo' ? t('detail.rent') : t('detail.sale')}
+                  </span>
+                  {selectedProperty._demo && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-900/85 text-white">
+                      Demo
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="p-4">
+                <p className="font-display text-xl font-extrabold text-navy leading-tight">
+                  {formatFullPrice(selectedProperty.price, selectedProperty.location_country)}
+                  {selectedProperty.listing_type === 'arriendo' && (
+                    <span className="text-xs font-semibold text-muted-foreground ml-1">
+                      {t('common.perMonth')}
+                    </span>
+                  )}
+                </p>
+                <h3 className={`font-semibold text-sm truncate mt-0.5 ${isLight ? 'text-[#0B192C]' : 'text-white'}`}>
+                  {selectedProperty.title}
+                </h3>
+                <p className="text-xs text-muted-foreground truncate">
+                  {[selectedProperty.location_neighborhood, selectedProperty.location_city]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+                <div className={`flex items-center gap-4 text-xs text-muted-foreground mt-3 pt-3 border-t ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+                  <span className="inline-flex items-center gap-1">
+                    <Bed className={`w-3.5 h-3.5 ${isLight ? 'text-brand-blue' : 'text-cyan-400'}`} /> {selectedProperty.bedrooms || 0}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Bath className={`w-3.5 h-3.5 ${isLight ? 'text-brand-blue' : 'text-cyan-400'}`} /> {selectedProperty.bathrooms || 0}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Maximize className={`w-3.5 h-3.5 ${isLight ? 'text-brand-blue' : 'text-amber-400'}`} /> {selectedProperty.area || 0} m²
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-3">
+                  {!selectedProperty._demo && (
+                    <Link to={`/property/${selectedProperty.id}`} className="flex-1">
+                      <Button
+                        size="sm"
+                        className={`w-full rounded-full font-bold gap-1.5 ${
+                          isLight
+                            ? 'bg-[#073B70] hover:bg-[#04223F] text-white'
+                            : 'bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black'
+                        }`}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        {t('map.viewListing')}
+                      </Button>
+                    </Link>
+                  )}
+                  <a
+                    href={buildWhatsAppLink(
+                      t('map.waMessage', {
+                        title: selectedProperty.title || '',
+                        location:
+                          selectedProperty.location_neighborhood || selectedProperty.location_city || '',
+                        price: formatFullPrice(selectedProperty.price, selectedProperty.location_country),
+                      }),
+                      selectedProperty.contact_whatsapp
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={selectedProperty._demo ? 'flex-1' : ''}
+                  >
+                    <Button
+                      size="sm"
+                      className={`rounded-full bg-[#25D366] hover:bg-[#1fb858] text-white gap-1.5 ${
+                        selectedProperty._demo ? 'w-full' : ''
+                      }`}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp
+                    </Button>
+                  </a>
+                </div>
+                {enrichedProps.length > 1 && (
+                  <div className="flex items-center justify-between mt-2.5 text-xs text-muted-foreground">
+                    <button
+                      type="button"
+                      onClick={() => cycleProperty(-1)}
+                      className="inline-flex items-center gap-0.5 text-brand-blue font-semibold hover:underline"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> {t('common.previous')}
+                    </button>
+                    <span>
+                      {selectedIndex + 1} / {enrichedProps.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => cycleProperty(1)}
+                      className="inline-flex items-center gap-0.5 text-brand-blue font-semibold hover:underline"
+                    >
+                      {t('common.next')} <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          )}
+
+          {hasDemoData && <span className="ir-demo-flag">{t('map.demoFlag')}</span>}
+          <div className="ir-attrib" dangerouslySetInnerHTML={{ __html: attribHtml }} />
+        </div>
+      </div>
+      </motion.section>
+    </div>
+  );
+};
+
+export default GlobeMapExplorer;
