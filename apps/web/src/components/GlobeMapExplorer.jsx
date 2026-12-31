@@ -223,6 +223,7 @@ class GlobeEngine {
     this.shootingStars = [];
     this.nextShootAt = performance.now() + 2600;
     this.moonEpoch = performance.now();
+    this.auroraEpoch = performance.now() - 2500;
     this.prevStarZoom = this.view.zoom;
     this.starWarp = 0;
     this.frame = 0;
@@ -1077,16 +1078,17 @@ class GlobeEngine {
     const { R, cx, cy, lam0, sp0, cp0 } = g;
     const z = this.view.zoom;
     const G = this.geo;
+    const now = performance.now();
 
-    // Outer realistic atmospheric Rayleigh Fresnel halo
-    const atm = ctx.createRadialGradient(cx - R * 0.14, cy - R * 0.14, R * 0.94, cx, cy, R * 1.18);
-    atm.addColorStop(0, 'rgba(96, 195, 255, 0.62)');
-    atm.addColorStop(0.38, 'rgba(38, 138, 238, 0.28)');
-    atm.addColorStop(0.75, 'rgba(14, 64, 136, 0.10)');
+    // Outer concentric atmospheric Rayleigh Fresnel halo (perfectly centered around Earth)
+    const atm = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.11);
+    atm.addColorStop(0, 'rgba(92, 192, 255, 0.56)');
+    atm.addColorStop(0.35, 'rgba(42, 146, 242, 0.25)');
+    atm.addColorStop(0.7, 'rgba(16, 72, 148, 0.08)');
     atm.addColorStop(1, 'rgba(6, 28, 68, 0)');
     ctx.fillStyle = atm;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.18, 0, TAU);
+    ctx.arc(cx, cy, R * 1.11, 0, TAU);
     ctx.fill();
 
     const hasSat = this.renderSatelliteSphere(lam0, sp0, cp0);
@@ -1179,19 +1181,149 @@ class GlobeEngine {
       ctx.restore();
     }
 
-    // Inner atmospheric rim & night-side terminator shadow
-    const rim = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.35, cx, cy, R);
-    rim.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
-    rim.addColorStop(0.7, 'rgba(4, 24, 52, 0.06)');
-    rim.addColorStop(0.95, 'rgba(4, 20, 46, 0.42)');
-    rim.addColorStop(1, 'rgba(125, 205, 255, 0.48)');
+    // Concentric atmospheric horizon rim (keeps outer glow symmetric; 3D sphere handles day/night shadow)
+    const rim = ctx.createRadialGradient(cx, cy, R * 0.84, cx, cy, R);
+    rim.addColorStop(0, 'rgba(90, 185, 255, 0)');
+    rim.addColorStop(0.72, 'rgba(56, 165, 245, 0.09)');
+    rim.addColorStop(0.94, 'rgba(86, 195, 255, 0.24)');
+    rim.addColorStop(1, 'rgba(145, 222, 255, 0.44)');
     ctx.fillStyle = rim;
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, TAU);
     ctx.fill();
 
+    // Intermittent geographic Aurora Borealis curtains over Arctic / northern polar oval
+    this.drawAuroras(ctx, g, now);
+
     this.label(ctx, 'Colombia', -72.4, 7.4, smooth(3.0, 3.6, z) * (1 - smooth(5.6, 6.4, z)), 15, true);
     this.label(ctx, 'Tolima', -75.05, 3.75, smooth(3.5, 4.2, z) * (1 - smooth(8.8, 9.6, z)), 13, true);
+  }
+
+  getAuroraActivity(now) {
+    // 22-second intermittent solar-wind cycle: ~11.5s shimmering curtains, ~10.5s calm sky
+    const cycleSec = ((now - this.auroraEpoch) / 1000) % 22;
+    if (cycleSec < 0 || cycleSec > 11.5) return 0;
+    const envelope = Math.sin((cycleSec / 11.5) * Math.PI);
+    return Math.pow(Math.max(0, envelope), 0.72);
+  }
+
+  drawAuroras(ctx, g, now) {
+    const zoomFade = 1 - smooth(2.9, 3.9, this.view.zoom);
+    if (zoomFade <= 0.02) return;
+
+    const activity = this.getAuroraActivity(now);
+    if (activity <= 0.01) return;
+
+    const { R, cx, cy, lam0, sp0, cp0 } = g;
+    const t = (now - this.auroraEpoch) * 0.001;
+    const alphaBase = activity * zoomFade;
+
+    const bands = [
+      { baseLat: 67.5, amp: 2.8, freq: 2, speed: 0.55, hScale: 0.068, primary: true },
+      { baseLat: 71.2, amp: 2.1, freq: 3, speed: -0.42, hScale: 0.048, primary: false },
+    ];
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+
+    for (const band of bands) {
+      const steps = 84;
+      const pts = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const frac = i / steps;
+        const lonDeg = -180 + frac * 360;
+        const lam = lonDeg * D2R;
+        const latDeg =
+          band.baseLat +
+          band.amp * Math.sin(band.freq * lam + t * band.speed) +
+          1.4 * Math.cos(5 * lam - t * 0.75);
+        const phi = latDeg * D2R;
+
+        const dl = lam - lam0;
+        const cp = Math.cos(phi);
+        const sp = Math.sin(phi);
+        const cdl = Math.cos(dl);
+        const cosc = sp0 * sp + cp0 * cp * cdl;
+
+        if (cosc <= -0.06) {
+          pts.push(null);
+          continue;
+        }
+
+        const x = cx + R * cp * Math.sin(dl);
+        const y = cy - R * (cp0 * sp - sp0 * cp * cdl);
+        const dist = Math.hypot(x - cx, y - cy) || 1;
+        // Project curtain rays radially upward into thermosphere (stronger near polar horizon)
+        const nx = (x - cx) / dist;
+        const ny = (y - cy) / dist;
+        const shimmer =
+          0.55 +
+          0.45 * Math.sin(lam * 7 + t * 1.9 + (band.primary ? 0 : 1.7)) *
+            Math.cos(lam * 3 - t * 1.1);
+        const limbBoost = 0.65 + 0.55 * (dist / R);
+        const height = R * band.hScale * (0.45 + 0.65 * shimmer) * limbBoost;
+        const vis = smooth(-0.06, 0.18, cosc);
+
+        // Concentrate slightly more intensely over Greenland / Northern Canada / Northern Europe arc
+        const regionalPulse = 0.58 + 0.42 * Math.sin(lam * 2.0 + 0.9 + t * 0.25);
+
+        pts.push({
+          x,
+          y,
+          tx: x + nx * height,
+          ty: y + ny * height - R * 0.012,
+          a: alphaBase * vis * regionalPulse * (0.5 + 0.5 * shimmer) * (band.primary ? 0.62 : 0.38),
+        });
+      }
+
+      // Continuous glowing ribbon curtains between consecutive visible oval samples
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        if (!p0 || !p1) continue;
+        const segAlpha = Math.min(p0.a, p1.a);
+        if (segAlpha <= 0.015) continue;
+
+        const mx = (p0.x + p1.x) * 0.5;
+        const my = (p0.y + p1.y) * 0.5;
+        const mtx = (p0.tx + p1.tx) * 0.5;
+        const mty = (p0.ty + p1.ty) * 0.5;
+
+        const grad = ctx.createLinearGradient(mx, my, mtx, mty);
+        if (band.primary) {
+          grad.addColorStop(0, `rgba(46, 255, 162, ${segAlpha * 0.88})`);
+          grad.addColorStop(0.42, `rgba(34, 211, 238, ${segAlpha * 0.62})`);
+          grad.addColorStop(0.8, `rgba(168, 85, 247, ${segAlpha * 0.28})`);
+          grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        } else {
+          grad.addColorStop(0, `rgba(56, 239, 185, ${segAlpha * 0.68})`);
+          grad.addColorStop(0.55, `rgba(129, 140, 248, ${segAlpha * 0.42})`);
+          grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        }
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p1.tx, p1.ty);
+        ctx.lineTo(p0.tx, p0.ty);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp vertical solar-wind curtain filament streaks
+        if (i % 2 === 0 && segAlpha > 0.12) {
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = band.primary ? 1.35 : 1.0;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p0.tx, p0.ty);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
   }
 
   label(ctx, text, lon, lat, alpha, size, lightText = false) {
@@ -1355,6 +1487,9 @@ class GlobeEngine {
         return;
       }
       this.drawStarsFrame(now);
+      if (!this.idleSpin && !this.anim && !this.inertia && this.pointers.size === 0 && this.getAuroraActivity(now) > 0.01) {
+        this.requestRender();
+      }
       this.starRaf = requestAnimationFrame(tick);
     };
     this.starRaf = requestAnimationFrame(tick);
