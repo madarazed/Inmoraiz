@@ -1039,7 +1039,7 @@ class GlobeEngine {
 
     const S = this.sphereSize;
     const geom = this.sphereGeom;
-    const { inside, nxSc, nySc, cc: ccArr, light: lightArr, spec: specArr, limb: limbArr, twilight: twilightArr } = geom;
+    const { inside, nxSc, nySc, cc: ccArr, light: lightArr, spec: specArr, limb: limbArr } = geom;
 
     const tex = this.earthTexture;
     const tw = tex.width;
@@ -1124,7 +1124,6 @@ class GlobeEngine {
       const light = lightArr[idx];
       const spec = specArr[idx] * oceanMask;
       const limb = limbArr[idx];
-      const twi = twilightArr[idx];
 
       // Sample drifting cloud layer & blend softly on sunlit hemisphere
       let cmx = mx + cDrift;
@@ -1132,9 +1131,9 @@ class GlobeEngine {
       const cxIdx = ((my * (ch - 1)) | 0) * cw + ((cmx * (cw - 1)) | 0);
       const cloudAlpha = (cData[cxIdx] / 255) * 0.42 * (0.25 + 0.75 * Math.min(1, light));
 
-      let fr = r * light + twi * 220 + spec * 235 + limb * 64;
-      let fg = g * light + twi * 135 + spec * 242 + limb * 150;
-      let fb = b * light + twi * 68 + spec * 255 + limb * 250;
+      let fr = r * light + spec * 235 + limb * 64;
+      let fg = g * light + spec * 242 + limb * 150;
+      let fb = b * light + spec * 255 + limb * 250;
 
       if (cloudAlpha > 0.01) {
         const cloudShade = Math.min(1.05, 0.45 + light * 0.65);

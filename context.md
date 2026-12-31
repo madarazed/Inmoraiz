@@ -300,3 +300,19 @@ En el VPS, ejecuta `crontab -e` y agrega un respaldo diario a las 3:00 AM (conse
 - [ ] Inicio de sesión probado con los 4 roles (`dueno@inmoraiz.com` → `/admin`, `admin@inmoraiz.com` → `/admin`, `vendedor@inmoraiz.com` → `/seller`, `cliente@inmoraiz.com` → `/dashboard`) y contraseñas rotadas.
 - [ ] Botón **Continuar con Google** probado en `/login` y `/signup`.
 - [ ] Publicación de prueba + aprobación desde `/admin` + solicitud de visita + WhatsApp verificados en celular real.
+
+---
+
+## 5. Credenciales Base de los 4 Tipos de Usuario (`npm run seed:users`)
+
+Estas cuentas se crean automáticamente al ejecutar `npm run seed:users` (o `npm run seed:all`) en el VPS de producción:
+
+| Tipo de Usuario | Rol (`users.role`) | Correo electrónico | Contraseña inicial | Panel al entrar |
+| :--- | :--- | :--- | :--- | :--- |
+| **Super Admin (Dueño)** | `superadmin` | `dueno@inmoraiz.com` | `Inmoraiz.Super2026!` | `/admin` |
+| **Administrador** | `admin` | `admin@inmoraiz.com` | `Inmoraiz.Admin2026!` | `/admin` |
+| **Vendedor / Asesor** | `seller` | `vendedor@inmoraiz.com` | `Inmoraiz.Seller2026!` | `/seller` |
+| **Cliente Final** | `user` | `cliente@inmoraiz.com` | `Inmoraiz.Cliente2026!` | `/dashboard` |
+
+> **Nota de seguridad:** Los clientes finales también pueden ingresar o registrarse con **Google OAuth 2.0** una vez configurado el Paso 8. Cambia estas 4 contraseñas iniciales inmediatamente después del primer inicio de sesión en producción.
+
