@@ -267,12 +267,12 @@ const PropertyCatalogPage = () => {
         <meta name="description" content={t('catalog.metaDesc')} />
       </Helmet>
 
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background dark:bg-transparent">
         <div
           className={`relative overflow-hidden border-b text-white py-14 ${
             isLight
               ? 'bg-[#073B70] border-[#073B70]'
-              : 'bg-[#04070e] border-white/10'
+              : 'bg-[#04070e]/50 backdrop-blur-sm border-white/10'
           }`}
         >
           <div
@@ -296,7 +296,7 @@ const PropertyCatalogPage = () => {
             <aside className="hidden lg:block w-80 flex-shrink-0">
               <Reveal
                 className={`rounded-2xl border p-6 shadow-xl sticky top-24 ${
-                  isLight ? 'bg-white border-slate-200' : 'bg-[#080c14] border-white/10'
+                  isLight ? 'bg-white border-slate-200' : 'bg-[#080c14]/78 backdrop-blur-md border-white/10'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-6">

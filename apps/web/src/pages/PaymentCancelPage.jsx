@@ -15,7 +15,7 @@ const PaymentCancelPage = () => {
         <meta name="description" content={t('pay.cancelMetaDesc')} />
       </Helmet>
 
-      <div className="min-h-screen flex items-center justify-center bg-background py-12 px-4">
+      <div className="min-h-screen flex items-center justify-center bg-background dark:bg-transparent py-12 px-4">
         <div className="max-w-md w-full">
           <div className="bg-card rounded-2xl shadow-xl p-8 text-center">
             <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">

@@ -10,7 +10,7 @@ const PrivacyPage = () => {
       <Helmet>
         <title>{t('privacy.metaTitle')}</title>
       </Helmet>
-      <div className="min-h-screen bg-background py-14">
+      <div className="min-h-screen bg-background dark:bg-transparent py-14">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <article className="bg-card rounded-2xl border border-border shadow-sm p-8 md:p-10 space-y-6">
             <header>

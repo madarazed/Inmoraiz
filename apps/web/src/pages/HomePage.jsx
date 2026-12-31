@@ -155,7 +155,7 @@ const HomePage = ({ preloaderActive = false }) => {
         <meta name="description" content={t('home.metaDesc')} />
       </Helmet>
 
-      <div className="min-h-screen bg-background">
+      <div className={`min-h-screen ${isLight ? 'bg-background' : 'bg-transparent'}`}>
         {/* Hero with interactive Globe -> City Map explorer */}
         <GlobeMapExplorer
           properties={filteredProperties}
@@ -209,7 +209,7 @@ const HomePage = ({ preloaderActive = false }) => {
             className={`backdrop-blur-md rounded-3xl border p-4 md:p-6 mb-8 space-y-4 ${
               isLight
                 ? 'bg-white border-slate-200 shadow-[0_10px_30px_-14px_rgba(7,59,112,0.14)]'
-                : 'bg-[#080c14]/90 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
+                : 'bg-[#080c14]/70 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
             }`}
           >
             <div className="flex flex-col sm:flex-row gap-3">
@@ -484,8 +484,8 @@ const HomePage = ({ preloaderActive = false }) => {
             </>
           ) : (
             <Reveal
-              className={`text-center py-14 rounded-3xl border border-dashed ${
-                isLight ? 'bg-white border-slate-300' : 'bg-[#080c14] border-white/15'
+              className={`text-center py-14 rounded-3xl border border-dashed backdrop-blur-md ${
+                isLight ? 'bg-white border-slate-300' : 'bg-[#080c14]/70 border-white/15'
               }`}
             >
               <Home className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-60" />
@@ -518,7 +518,7 @@ const HomePage = ({ preloaderActive = false }) => {
         {leadFeatured && (
           <section
             className={`border-y py-16 md:py-20 ${
-              isLight ? 'bg-white border-slate-200' : 'bg-[#03050a] border-white/10'
+              isLight ? 'bg-white border-slate-200' : 'bg-[#03050a]/45 backdrop-blur-[2px] border-white/10'
             }`}
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -563,7 +563,7 @@ const HomePage = ({ preloaderActive = false }) => {
                   } group relative rounded-3xl overflow-hidden border shadow-xl transition-all duration-300 flex flex-col ${
                     isLight
                       ? 'border-slate-200 bg-white hover:border-primary/45'
-                      : 'border-white/10 bg-[#080c14] hover:border-cyan-400/45 hover:shadow-[0_24px_60px_-20px_rgba(34,211,238,0.22)]'
+                      : 'border-white/10 bg-[#080c14]/75 backdrop-blur-md hover:border-cyan-400/45 hover:shadow-[0_24px_60px_-20px_rgba(34,211,238,0.22)]'
                   }`}
                 >
                   <div className="relative flex-1 min-h-[300px] lg:min-h-[380px] overflow-hidden bg-black">
@@ -660,7 +660,7 @@ const HomePage = ({ preloaderActive = false }) => {
                           className={`group rounded-2xl border overflow-hidden shadow-md transition-all duration-300 flex flex-col sm:flex-row h-full ${
                             isLight
                               ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/45'
-                              : 'bg-[#080c14] border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
+                              : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
                           }`}
                         >
                           <div className={`relative sm:w-44 h-44 sm:h-auto shrink-0 overflow-hidden ${isLight ? 'bg-slate-100' : 'bg-black'}`}>
@@ -789,7 +789,7 @@ const HomePage = ({ preloaderActive = false }) => {
                   className={`relative h-full rounded-3xl border p-7 shadow-sm hover:-translate-y-1 transition-all duration-300 flex flex-col ${
                     isLight
                       ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/40'
-                      : 'bg-[#080c14] border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
+                      : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-5">
@@ -846,7 +846,7 @@ const HomePage = ({ preloaderActive = false }) => {
                     className={`h-full rounded-2xl border p-6 flex gap-4 shadow-sm transition-all duration-200 ${
                       isLight
                         ? 'bg-white border-slate-200 hover:shadow-md hover:border-primary/40'
-                        : 'bg-[#080c14] border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
+                        : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
                     }`}
                   >
                     <span
@@ -876,7 +876,7 @@ const HomePage = ({ preloaderActive = false }) => {
           className={`relative overflow-hidden border-y text-white py-16 ${
             isLight
               ? 'bg-[#04223F] border-[#04223F]'
-              : 'bg-[#04070e] border-white/10'
+              : 'bg-[#04070e]/45 backdrop-blur-[2px] border-white/10'
           }`}
         >
           <div
@@ -907,7 +907,7 @@ const HomePage = ({ preloaderActive = false }) => {
             className={`relative overflow-hidden border text-white rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl ${
               isLight
                 ? 'bg-[#04223F] border-[#04223F]'
-                : 'bg-gradient-to-br from-[#080c14] via-[#050810] to-black border-white/10'
+                : 'bg-gradient-to-br from-[#080c14]/80 via-[#050810]/75 to-black/70 backdrop-blur-md border-white/10'
             }`}
           >
             <div
@@ -1008,7 +1008,7 @@ const HomePage = ({ preloaderActive = false }) => {
             className={`relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-8 rounded-3xl border p-8 md:p-12 shadow-xl ${
               isLight
                 ? 'bg-gradient-to-br from-white via-white to-emerald-50/80 border-slate-200'
-                : 'bg-gradient-to-br from-[#080c14] via-[#050810] to-cyan-950/35 border-white/10'
+                : 'bg-gradient-to-br from-[#080c14]/80 via-[#050810]/75 to-cyan-950/35 backdrop-blur-md border-white/10'
             }`}
           >
             <div className="max-w-2xl">

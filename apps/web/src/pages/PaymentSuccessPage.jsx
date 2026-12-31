@@ -67,7 +67,7 @@ const PaymentSuccessPage = () => {
         <meta name="description" content={t('pay.successMetaDesc')} />
       </Helmet>
 
-      <div className="min-h-screen flex items-center justify-center bg-background py-12 px-4">
+      <div className="min-h-screen flex items-center justify-center bg-background dark:bg-transparent py-12 px-4">
         <div className="max-w-md w-full">
           <div className="bg-card rounded-2xl border border-border shadow-xl p-8 text-center">
             {!PAYMENTS_ENABLED ? (

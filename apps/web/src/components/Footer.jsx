@@ -13,10 +13,10 @@ const Footer = () => {
 
   return (
     <footer
-      className={`border-t transition-colors duration-300 ${
+      className={`relative z-10 border-t transition-colors duration-300 ${
         isLight
           ? 'bg-[#04223F] text-white/85 border-white/10'
-          : 'bg-[#05070c] text-slate-300 border-white/10'
+          : 'bg-[#05070c]/65 backdrop-blur-md text-slate-300 border-white/10'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">

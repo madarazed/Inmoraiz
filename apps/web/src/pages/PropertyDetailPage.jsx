@@ -218,7 +218,7 @@ const PropertyDetailPage = () => {
         <meta name="description" content={property.description} />
       </Helmet>
 
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background dark:bg-transparent">
         {/* Ambient Glass Frame Gallery: full uncropped photos + thumbnail strip */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
           <div

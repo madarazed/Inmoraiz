@@ -1534,77 +1534,82 @@ class GlobeEngine {
     this.prevStarZoom = this.view.zoom;
     this.starWarp = clamp(this.starWarp * 0.82 + dz * 14, 0, 1);
 
+    // In dark mode, global SpaceBackdrop already draws the animated starfield and shooting stars across the whole page.
+    const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
+
     const tSec = now * 0.001;
     const desktopMode = isDesktop();
     const lonShift = (this.view.lon / 180) * 32;
     const latShift = (this.view.lat / 90) * 16;
     const zoomScale = 1 + Math.max(0, this.view.zoom - this.minZoom) * 0.055;
 
-    for (let i = 0; i < this.starList.length; i++) {
-      const st = this.starList[i];
-      const depthFactor = st.depth === 0 ? 0.35 : st.depth === 1 ? 0.78 : 1.3;
+    if (isLightMode || this.starWarp > 0.08) {
+      for (let i = 0; i < this.starList.length; i++) {
+        const st = this.starList[i];
+        const depthFactor = st.depth === 0 ? 0.35 : st.depth === 1 ? 0.78 : 1.3;
 
-      // Continuous real space drift across 3 depth layers (independent of mouse cursor)
-      const driftX = -tSec * (5 + st.depth * 11);
-      const driftY = tSec * (1.2 + st.depth * 2.5);
+        // Continuous real space drift across 3 depth layers (independent of mouse cursor)
+        const driftX = -tSec * (5 + st.depth * 11);
+        const driftY = tSec * (1.2 + st.depth * 2.5);
 
-      let sx = st.nx * this.W + driftX + lonShift * depthFactor;
-      let sy = st.ny * this.H + driftY - latShift * depthFactor;
+        let sx = st.nx * this.W + driftX + lonShift * depthFactor;
+        let sy = st.ny * this.H + driftY - latShift * depthFactor;
 
-      sx = gcx + (sx - gcx) * zoomScale;
-      sy = gcy + (sy - gcy) * zoomScale;
+        sx = gcx + (sx - gcx) * zoomScale;
+        sy = gcy + (sy - gcy) * zoomScale;
 
-      sx = ((sx % this.W) + this.W) % this.W;
-      sy = ((sy % this.H) + this.H) % this.H;
+        sx = ((sx % this.W) + this.W) % this.W;
+        sy = ((sy % this.H) + this.H) % this.H;
 
-      const textCalm = desktopMode && sx < this.W * 0.43 ? 0.58 : 1;
-      const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * st.speed * 1.35 + st.phase));
-      const alpha = clamp(st.baseAlpha * twinkle * textCalm, 0.1, 1);
+        const textCalm = desktopMode && sx < this.W * 0.43 ? 0.58 : 1;
+        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * st.speed * 1.35 + st.phase));
+        const alpha = clamp(st.baseAlpha * twinkle * textCalm, 0.1, 1);
 
-      if (this.starWarp > 0.08) {
-        const dx = sx - gcx;
-        const dy = sy - gcy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const streakLen = (5 + st.depth * 8) * this.starWarp;
-        ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.85).toFixed(3)})`;
-        ctx.lineWidth = st.r * 1.1;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + (dx / dist) * streakLen, sy + (dy / dist) * streakLen);
-        ctx.stroke();
-        continue;
-      }
-
-      if (st.depth === 2) {
-        const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, st.r * 4.8);
-        halo.addColorStop(0, `rgba(${st.tint},${(alpha * 0.65).toFixed(3)})`);
-        halo.addColorStop(1, `rgba(${st.tint},0)`);
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(sx, sy, st.r * 4.8, 0, TAU);
-        ctx.fill();
-
-        if (twinkle > 0.68 && textCalm > 0.8) {
-          const glint = st.r * 4.0 * ((twinkle - 0.68) / 0.32);
-          ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.75).toFixed(3)})`;
-          ctx.lineWidth = 0.9;
+        if (this.starWarp > 0.08) {
+          const dx = sx - gcx;
+          const dy = sy - gcy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const streakLen = (5 + st.depth * 8) * this.starWarp;
+          ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.85).toFixed(3)})`;
+          ctx.lineWidth = st.r * 1.1;
           ctx.beginPath();
-          ctx.moveTo(sx - glint, sy);
-          ctx.lineTo(sx + glint, sy);
-          ctx.moveTo(sx, sy - glint);
-          ctx.lineTo(sx, sy + glint);
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + (dx / dist) * streakLen, sy + (dy / dist) * streakLen);
           ctx.stroke();
+          continue;
         }
-      }
 
-      ctx.fillStyle = `rgba(${st.tint},${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, st.r, 0, TAU);
-      ctx.fill();
+        if (st.depth === 2) {
+          const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, st.r * 4.8);
+          halo.addColorStop(0, `rgba(${st.tint},${(alpha * 0.65).toFixed(3)})`);
+          halo.addColorStop(1, `rgba(${st.tint},0)`);
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(sx, sy, st.r * 4.8, 0, TAU);
+          ctx.fill();
+
+          if (twinkle > 0.68 && textCalm > 0.8) {
+            const glint = st.r * 4.0 * ((twinkle - 0.68) / 0.32);
+            ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.75).toFixed(3)})`;
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(sx - glint, sy);
+            ctx.lineTo(sx + glint, sy);
+            ctx.moveTo(sx, sy - glint);
+            ctx.lineTo(sx, sy + glint);
+            ctx.stroke();
+          }
+        }
+
+        ctx.fillStyle = `rgba(${st.tint},${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.r, 0, TAU);
+        ctx.fill();
+      }
     }
 
-    // Periodic shooting stars biased to upper/right sky
-    if (this.starsVisible && !this.flat) {
+    // Periodic shooting stars inside the Earth stage when in light mode (dark mode uses global SpaceBackdrop)
+    if (isLightMode && this.starsVisible && !this.flat) {
       if (now >= this.nextShootAt) {
         this.nextShootAt = now + 2600 + Math.random() * 2800;
         const startX = this.W * ((desktopMode ? 0.42 : 0.15) + Math.random() * 0.5);

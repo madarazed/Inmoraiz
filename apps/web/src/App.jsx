@@ -5,10 +5,11 @@ import Lenis from 'lenis';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/contexts/AuthContext.jsx';
 import { LanguageProvider } from '@/contexts/LanguageContext.jsx';
-import { ThemeProvider } from '@/contexts/ThemeContext.jsx';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext.jsx';
 import ScrollToTop from '@/components/ScrollToTop.jsx';
 import ProtectedRoute from '@/components/ProtectedRoute.jsx';
 import Preloader from '@/components/Preloader.jsx';
+import SpaceBackdrop from '@/components/SpaceBackdrop.jsx';
 import Header from '@/components/Header.jsx';
 import Footer from '@/components/Footer.jsx';
 import HomePage from '@/pages/HomePage.jsx';
@@ -28,12 +29,18 @@ import NotFoundPage from '@/pages/NotFoundPage.jsx';
 
 const AppShell = ({ preloaderActive }) => {
   const location = useLocation();
+  const { isLight } = useTheme();
   const isHome = location.pathname === '/';
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground transition-colors duration-300">
+    <div
+      className={`relative flex flex-col min-h-screen text-foreground transition-colors duration-300 ${
+        isLight ? 'bg-background' : 'bg-transparent'
+      }`}
+    >
+      <SpaceBackdrop />
       <Header />
-      <main className={`flex-1 ${isHome ? '' : 'pt-[74px]'}`}>
+      <main className={`relative z-10 flex-1 ${isHome ? '' : 'pt-[74px]'}`}>
         <Routes>
           <Route path="/" element={<HomePage preloaderActive={preloaderActive} />} />
           <Route path="/login" element={<LoginPage />} />

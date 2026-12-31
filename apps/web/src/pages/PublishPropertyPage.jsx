@@ -721,7 +721,7 @@ const PublishPropertyPage = () => {
         <meta name="description" content={t('publish.metaDesc')} />
       </Helmet>
 
-      <div className="min-h-screen bg-background py-12">
+      <div className="min-h-screen bg-background dark:bg-transparent py-12">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
