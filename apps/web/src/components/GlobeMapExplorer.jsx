@@ -14,7 +14,11 @@ import {
   ChevronRight,
   ChevronDown,
   ArrowDown,
+  ArrowRight,
   ExternalLink,
+  Home,
+  KeyRound,
+  Handshake,
 } from 'lucide-react';
 import WhatsAppIcon from '@/components/WhatsAppIcon.jsx';
 import { GEO_RAW, BARRIOS_IBAGUE, IBAGUE_CENTER } from '@/data/geoData.js';
@@ -2797,32 +2801,66 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="ir-globe-hero__copy">
-        <div className="ir-hero-badge">
-          <span className="ir-hero-badge__dot" aria-hidden="true" />
-          <span>{t('map.liveBadge', { count: enrichedProps.length })}</span>
+        <div className="ir-hero-brand-row">
+          <div className="ir-hero-brand-lockup">
+            <span className="ir-hero-medallion">
+              <img src="/inmoraiz-emblem.png" alt="Inmoraiz" />
+            </span>
+            <span className="ir-hero-wordmark" aria-label="Inmoraiz">
+              <span className="text-white">inmo</span>
+              <span className="text-[#4ade80] relative inline-block">
+                rai
+                <span className="relative inline-block">
+                  z
+                  <svg
+                    viewBox="0 0 24 16"
+                    className="ir-hero-leaf"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M11 14C9.5 8.5 5.2 4.5 1 3.5c1.8 5.2 5.4 8.8 10 10.5Z"
+                      fill="#7FCE1D"
+                    />
+                    <path
+                      d="M12.5 14C14.2 7.8 18.6 3.2 23 1.8c-1.4 5.8-5.1 10.2-10.5 12.2Z"
+                      fill="#4ade80"
+                    />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </div>
+          <div className="ir-hero-badge">
+            <span className="ir-hero-badge__dot" aria-hidden="true" />
+            <span>{t('map.liveBadgeShort', { count: enrichedProps.length })}</span>
+          </div>
         </div>
         <p className="ir-globe-hero__slogan">{t('brand.slogan')}</p>
-        <h1>{t('home.heroTitle')}</h1>
+        <h1>
+          <span className="block text-white">{t('home.heroTitleLine1')}</span>
+          <span className="block ir-hero-headline-accent">{t('home.heroTitleLine2')}</span>
+        </h1>
         <p className="ir-globe-hero__lead">{t('home.heroSubtitle')}</p>
         <div className="ir-globe-hero__actions">
           <Button
             type="button"
             size="lg"
-            className="ir-hero-btn-primary rounded-full bg-gradient-to-r from-[#27A719] to-[#2fc41e] hover:from-[#229616] hover:to-[#27A719] text-white font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(39,167,25,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
+            className="ir-hero-btn-primary rounded-full bg-gradient-to-r from-[#27A719] to-[#2fc41e] hover:from-[#229616] hover:to-[#27A719] text-white font-bold px-7 h-12 gap-2 shadow-[0_0_28px_-4px_rgba(47,196,30,0.68)] transition-all hover:-translate-y-0.5 active:scale-95"
             onClick={() => {
               setInteracted(true);
               goLevel(3);
               onExploreClick?.();
             }}
           >
-            {t('map.ctaExplore')}
+            <span>{t('map.ctaExplore')}</span>
+            <ArrowRight className="w-4 h-4" />
           </Button>
           <Button
             type="button"
             size="lg"
             variant="outline"
             onClick={scrollToSearchSection}
-            className="ir-hero-btn-secondary hidden lg:inline-flex items-center gap-2 rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
+            className="ir-hero-btn-secondary hidden lg:inline-flex items-center gap-2 rounded-full border-white/25 bg-white/[0.08] backdrop-blur-md text-white hover:bg-white/15 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
           >
             <span>{t('map.ctaSearch')}</span>
             <ArrowDown className="w-4 h-4 ir-scroll-bounce" />
@@ -2862,14 +2900,27 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
             {t('map.quickUS')}
           </button>
         </div>
-        <div className="ir-hero-metrics" aria-label="Inmoraiz">
-          <span className="ir-hero-metrics__item">
-            <strong>{enrichedProps.length}+</strong> {t('map.metricProps')}
+        <div className="ir-hero-pillars" aria-label="Inmoraiz">
+          <span className="ir-hero-pillar">
+            <span className="ir-hero-pillar__icon ir-hero-pillar__icon--green">
+              <Home className="w-3.5 h-3.5" />
+            </span>
+            <span>{t('map.pillarSale')}</span>
           </span>
-          <span className="ir-hero-metrics__sep" aria-hidden="true" />
-          <span className="ir-hero-metrics__item">{t('map.metricMarkets')}</span>
-          <span className="ir-hero-metrics__sep" aria-hidden="true" />
-          <span className="ir-hero-metrics__item">{t('map.metricAdvice')}</span>
+          <span className="ir-hero-pillars__sep" aria-hidden="true" />
+          <span className="ir-hero-pillar">
+            <span className="ir-hero-pillar__icon ir-hero-pillar__icon--blue">
+              <KeyRound className="w-3.5 h-3.5" />
+            </span>
+            <span>{t('map.pillarRent')}</span>
+          </span>
+          <span className="ir-hero-pillars__sep" aria-hidden="true" />
+          <span className="ir-hero-pillar">
+            <span className="ir-hero-pillar__icon ir-hero-pillar__icon--green">
+              <Handshake className="w-3.5 h-3.5" />
+            </span>
+            <span>{t('map.pillarTrust')}</span>
+          </span>
         </div>
       </div>
 

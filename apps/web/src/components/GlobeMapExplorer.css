@@ -105,15 +105,76 @@
   margin-top: 12px;
 }
 
+.ir-hero-brand-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.ir-hero-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ir-hero-medallion {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #ffffff;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 18px -2px rgba(127, 206, 29, 0.55), 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ir-hero-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+}
+
+.ir-hero-wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 21px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.ir-hero-leaf {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  width: 14px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.ir-hero-headline-accent {
+  background: linear-gradient(90deg, #86efac 0%, #5eead4 42%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
 .ir-hero-badge {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 11px;
-  margin-bottom: 8px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(39, 167, 25, 0.14);
-  border: 1px solid rgba(127, 206, 29, 0.36);
+  background: rgba(20, 48, 28, 0.72);
+  border: 1px solid rgba(127, 206, 29, 0.34);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   font-size: 11.5px;
@@ -125,8 +186,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7FCE1D;
-  box-shadow: 0 0 0 4px rgba(127, 206, 29, 0.28);
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25);
   animation: ir-pulse-soft 2s ease-in-out infinite;
 }
 
@@ -139,7 +200,7 @@
   }
 }
 
-.ir-hero-metrics {
+.ir-hero-pillars {
   display: none;
 }
 
@@ -1210,9 +1271,31 @@
     font-size: 13px;
   }
 
+  .ir-hero-brand-row {
+    gap: 12px 16px;
+    margin-bottom: 18px;
+  }
+
+  .ir-hero-medallion {
+    width: 48px;
+    height: 48px;
+    padding: 3px;
+    box-shadow: 0 0 24px -2px rgba(127, 206, 29, 0.58), 0 0 0 2px rgba(255, 255, 255, 0.9);
+  }
+
+  .ir-hero-wordmark {
+    font-size: 30px;
+  }
+
+  .ir-hero-leaf {
+    top: -8px;
+    right: -5px;
+    width: 18px;
+    height: 12px;
+  }
+
   .ir-hero-badge {
-    padding: 6px 13px;
-    margin-bottom: 14px;
+    padding: 6px 14px;
     font-size: 12.5px;
   }
 
@@ -1237,36 +1320,50 @@
     font-size: 12.5px;
   }
 
-  .ir-hero-metrics {
+  .ir-hero-pillars {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px 14px;
-    margin-top: 22px;
-    padding-top: 16px;
+    gap: 12px 14px;
+    margin-top: 24px;
+    padding-top: 18px;
     border-top: 1px solid rgba(255, 255, 255, 0.14);
-    font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.78);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.88);
   }
 
-  .ir-hero-metrics__item {
+  .ir-hero-pillar {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     white-space: nowrap;
   }
 
-  .ir-hero-metrics__item strong {
+  .ir-hero-pillar__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: #ffffff;
-    font-weight: 700;
+    box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.45);
   }
 
-  .ir-hero-metrics__sep {
+  .ir-hero-pillar__icon--green {
+    background: linear-gradient(135deg, #27A719 0%, #58b81a 100%);
+  }
+
+  .ir-hero-pillar__icon--blue {
+    background: linear-gradient(135deg, #073B70 0%, #0878CE 100%);
+  }
+
+  .ir-hero-pillars__sep {
     width: 3px;
     height: 3px;
     border-radius: 50%;
-    background: #7FCE1D;
-    opacity: 0.8;
+    background: rgba(255, 255, 255, 0.35);
   }
 
   .ir-attrib {
