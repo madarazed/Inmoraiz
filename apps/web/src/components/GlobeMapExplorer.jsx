@@ -185,6 +185,94 @@ function createCloudTexture(w = 512, h = 256) {
   return { width: w, height: h, data: out };
 }
 
+/**
+ * Generates a horizontally tileable procedural fBm aurora curtain texture
+ * composed of fine silky vertical solar-wind striations, soft smoky clouds,
+ * and an organic billowing upper silhouette (zero hard edges or spiky tips).
+ */
+function createAuroraTexture(w = 320, h = 144) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+
+  for (let px = 0; px < w; px++) {
+    const ang = (px / w) * TAU;
+
+    // Macro organic curtain clusters with natural dark misty gaps
+    const m1 = 0.5 + 0.5 * Math.sin(ang * 2 + 0.45);
+    const m2 = 0.5 + 0.5 * Math.cos(ang * 3 - 0.85);
+    const m3 = 0.5 + 0.5 * Math.sin(ang * 5 + 1.9);
+    const macro = Math.pow(clamp(m1 * 0.46 + m2 * 0.34 + m3 * 0.28, 0, 1), 1.35);
+
+    // Fine vertical silk filaments (layered high-frequency harmonics)
+    const f1 = 0.5 + 0.5 * Math.sin(ang * 13 + 0.7);
+    const f2 = 0.5 + 0.5 * Math.sin(ang * 23 - 1.4);
+    const f3 = 0.5 + 0.5 * Math.sin(ang * 37 + 2.3);
+    const f4 = 0.5 + 0.5 * Math.sin(ang * 59 - 0.5);
+    const filaments = 0.32 + 0.68 * Math.pow(f1 * 0.36 + f2 * 0.28 + f3 * 0.22 + f4 * 0.14, 1.15);
+
+    // Billowing upper edge & gentle undulating lower ribbon edge
+    const colTop = clamp(
+      0.56 + 0.2 * Math.sin(ang * 3 + 0.3) + 0.13 * Math.cos(ang * 7 - 1.1) + 0.08 * Math.sin(ang * 11 + 2.0),
+      0.38,
+      0.98
+    );
+    const colBase = clamp(0.05 + 0.05 * Math.sin(ang * 4 - 0.6) + 0.03 * Math.cos(ang * 9 + 1.2), 0.02, 0.15);
+    const colSpan = Math.max(0.25, colTop - colBase);
+
+    for (let py = 0; py < h; py++) {
+      // v = 0 at bottom (near Earth), v = 1 at top (high thermosphere)
+      const v = 1 - py / (h - 1);
+      const nv = (v - colBase) / colSpan;
+      if (nv <= 0 || nv >= 1) continue;
+
+      // Soft feathered base fade-in -> bright emerald core -> long silky upper decay
+      const baseFade = smooth(0, 0.18, nv);
+      const topDecay = Math.pow(1 - nv, 1.75);
+      const verticalShimmer = 0.84 + 0.16 * Math.sin(ang * 19 + nv * 5.2);
+
+      // Blend fine filaments with a continuous smoky background veil
+      const density = (macro * 0.34 + macro * filaments * 0.88) * baseFade * topDecay * verticalShimmer;
+      const alpha = clamp(density * 1.15, 0, 1);
+      if (alpha <= 0.004) continue;
+
+      // Physical height-dependent emission spectrum (mint-emerald base -> vivid green -> cyan -> whisper of violet)
+      let r;
+      let g;
+      let b;
+      if (nv < 0.28) {
+        const k = nv / 0.28;
+        r = lerp(165, 76, k);
+        g = lerp(255, 248, k);
+        b = lerp(205, 162, k);
+      } else if (nv < 0.66) {
+        const k = (nv - 0.28) / 0.38;
+        r = lerp(76, 42, k);
+        g = lerp(248, 218, k);
+        b = lerp(162, 224, k);
+      } else {
+        const k = (nv - 0.66) / 0.34;
+        r = lerp(42, 138, k);
+        g = lerp(218, 130, k);
+        b = lerp(224, 245, k);
+      }
+
+      const idx = (py * w + px) * 4;
+      d[idx] = Math.round(r);
+      d[idx + 1] = Math.round(g);
+      d[idx + 2] = Math.round(b);
+      d[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 class GlobeEngine {
   constructor({ stage, surface, stars, canvas, overlayCanvas, tilePane, markerPane, geo, callbacks }) {
     this.stage = stage;
@@ -237,6 +325,7 @@ class GlobeEngine {
     this.earthTexture = null;
     this.earthTextureZoom = 0;
     this.cloudTexture = createCloudTexture(512, 256);
+    this.auroraTexture = createAuroraTexture(320, 144);
     this.cloudDrift = 0.08;
     this.sphereSize = 0;
     this.sphereCanvas = document.createElement('canvas');
@@ -1334,6 +1423,9 @@ class GlobeEngine {
     const baseActivity = Math.min(1.25, Math.max(auroraAct * (1 + magAct * 0.24), magAct * 0.72));
     if (baseActivity <= 0.01) return;
 
+    const tex = this.auroraTexture;
+    if (!tex) return;
+
     const { R, cx, cy } = g;
     const t = (now - this.auroraEpoch) * 0.001;
     const cycleSec = ((now - this.auroraEpoch) / 1000) % 22;
@@ -1344,18 +1436,18 @@ class GlobeEngine {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
-    // 1. Reflected emerald-green atmospheric glow over polar clouds inside the Earth disc
+    // 1. Soft reflected emerald-green atmospheric glow over polar clouds inside the Earth disc
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, TAU);
     ctx.clip();
     for (const [py, strength] of [
-      [cy - R * 0.89, 0.46],
-      [cy + R * 0.91, 0.34],
+      [cy - R * 0.87, 0.44],
+      [cy + R * 0.9, 0.3],
     ]) {
       const groundGlow = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.56);
-      groundGlow.addColorStop(0, `rgba(74, 255, 138, ${(alphaBase * strength).toFixed(3)})`);
-      groundGlow.addColorStop(0.45, `rgba(34, 211, 188, ${(alphaBase * strength * 0.46).toFixed(3)})`);
+      groundGlow.addColorStop(0, `rgba(74, 255, 148, ${(alphaBase * strength).toFixed(3)})`);
+      groundGlow.addColorStop(0.45, `rgba(34, 211, 188, ${(alphaBase * strength * 0.45).toFixed(3)})`);
       groundGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
       ctx.fillStyle = groundGlow;
       ctx.beginPath();
@@ -1364,120 +1456,80 @@ class GlobeEngine {
     }
     ctx.restore();
 
-    // Build sculpted volumetric aurora plumes across North & South polar arcs (zero hard edges)
+    // 2. Project two counter-scrolling procedural wispy fBm curtains over North & South poles
+    const texW = tex.width;
+    const texH = tex.height;
+    const strips = 56;
+
     const poles = [
-      { pole: 1, baseAngle: -Math.PI / 2, spreadDeg: 48, count: 11, scale: 1.0, strength: 1.0 },
-      { pole: -1, baseAngle: Math.PI / 2, spreadDeg: 44, count: 9, scale: 0.82, strength: 0.82 },
+      { pole: 1, baseAngle: -Math.PI / 2, spreadDeg: 46, heightScale: 0.34, strength: 1.0 },
+      { pole: -1, baseAngle: Math.PI / 2, spreadDeg: 42, heightScale: 0.27, strength: 0.82 },
     ];
 
-    const plumes = [];
+    const layers = [
+      { speed: 0.018, phase: 0.12, hMul: 1.16, rInset: 0.85, alphaMul: 0.62, repeat: 0.85 },
+      { speed: -0.026, phase: 0.57, hMul: 0.94, rInset: 0.89, alphaMul: 0.88, repeat: 1.15 },
+    ];
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
     for (const cfg of poles) {
-      for (let i = 0; i < cfg.count; i++) {
-        const u = cfg.count > 1 ? (i / (cfg.count - 1)) * 2 - 1 : 0; // -1 .. +1
-        // Gentle organic spacing jitter & slow solar-wind drift
-        const drift = Math.sin(t * 0.45 * cfg.pole + i * 1.73) * 0.055;
-        const normPos = clamp(u + drift, -0.96, 0.96);
-        const angle = cfg.baseAngle + normPos * (cfg.spreadDeg * D2R);
+      const spreadRad = cfg.spreadDeg * D2R;
+      const arcLen = R * spreadRad * 2;
+      const stripW = (arcLen / strips) * 1.38;
 
-        // Smooth Gaussian edge fade so outer plumes melt invisibly into black space
-        const edgeFade = Math.pow(Math.max(0, Math.cos(normPos * Math.PI * 0.5)), 1.35);
+      for (const layer of layers) {
+        const scroll = ((t * layer.speed * cfg.pole + layer.phase) % 1 + 1) % 1;
 
-        // Traveling wave ignition across the pole
-        const screenPhase = (normPos + 1) * 0.5;
-        const waveEnv =
-          auroraAct > 0.01
-            ? Math.sin(clamp((waveProg * 1.38 - screenPhase * 0.38) * Math.PI, 0, Math.PI))
-            : 1;
-        const ignition = Math.max(magAct * 0.78, Math.pow(Math.max(0, waveEnv), 0.65));
+        for (let i = 0; i < strips; i++) {
+          const frac = (i + 0.5) / strips; // 0 .. 1
+          const normPos = frac * 2 - 1; // -1 .. +1
+          const angle = cfg.baseAngle + normPos * spreadRad;
 
-        // Uneven flame-like height variation + natural gaps between bright plumes
-        const hWave1 = 0.5 + 0.5 * Math.sin(i * 2.35 + t * 1.15 * cfg.pole);
-        const hWave2 = 0.5 + 0.5 * Math.cos(i * 4.1 - t * 0.85);
-        const intensity = (0.38 + 0.62 * hWave1) * (0.65 + 0.35 * hWave2);
-        const alpha = alphaBase * cfg.strength * edgeFade * ignition * intensity;
-        if (alpha <= 0.02) continue;
+          // Smooth Gaussian taper at left & right edges -> zero hard cutoffs
+          const edgeFade = Math.pow(Math.max(0, Math.cos(normPos * Math.PI * 0.5)), 1.65);
+          if (edgeFade <= 0.015) continue;
 
-        const dirX = Math.cos(angle);
-        const dirY = Math.sin(angle);
-        // Slightly favor vertical polar rise for towering curtains like ISS imagery
-        const riseX = dirX * 0.62;
-        const riseY = dirY * 0.62 - cfg.pole * 0.44;
-        const riseLen = Math.hypot(riseX, riseY) || 1;
-        const ux = riseX / riseLen;
-        const uy = riseY / riseLen;
-        const tx = -uy;
-        const ty = ux;
+          // Traveling wave ignition across the polar arc
+          const waveEnv =
+            auroraAct > 0.01
+              ? Math.sin(clamp((waveProg * 1.38 - frac * 0.38) * Math.PI, 0, Math.PI))
+              : 1;
+          const ignition = Math.max(magAct * 0.78, Math.pow(Math.max(0, waveEnv), 0.65));
 
-        // Anchor slightly inside the polar limb so plumes blend seamlessly into the atmosphere
-        const bx = cx + dirX * (R * 0.94);
-        const by = cy + dirY * (R * 0.94);
-        const height = R * cfg.scale * stormScale * (0.14 + 0.17 * hWave1 * (0.7 + 0.3 * edgeFade));
-        const baseHalfW = R * (0.042 + 0.026 * hWave2) * (0.75 + 0.25 * edgeFade);
-        const sway = R * 0.032 * Math.sin(i * 1.9 + t * 1.05 * cfg.pole);
+          const stripAlpha = alphaBase * cfg.strength * layer.alphaMul * edgeFade * ignition;
+          if (stripAlpha <= 0.012) continue;
 
-        plumes.push({
-          bx,
-          by,
-          ux,
-          uy,
-          tx,
-          ty,
-          height,
-          baseHalfW,
-          sway,
-          alpha,
-          tipX: bx + ux * height + tx * sway,
-          tipY: by + uy * height + ty * sway,
-        });
+          // Anchor slightly inside the polar cap so curtains wrap naturally over Greenland / Arctic ice
+          const radialOffset = R * (layer.rInset + 0.09 * Math.abs(normPos));
+          const bx = cx + Math.cos(angle) * radialOffset;
+          const by = cy + Math.sin(angle) * radialOffset;
+
+          // Blend polar vertical direction with radial normal so curtains rise gracefully into space
+          const tiltAngle = normPos * spreadRad * 0.56 * cfg.pole + (cfg.pole < 0 ? Math.PI : 0);
+          const curtainH =
+            R *
+            cfg.heightScale *
+            layer.hMul *
+            stormScale *
+            (0.76 + 0.24 * edgeFade) *
+            (0.92 + 0.08 * Math.sin(t * 1.2 + frac * 9));
+
+          const uTex = ((frac * layer.repeat + scroll) % 1 + 1) % 1;
+          const srcX = Math.floor(uTex * (texW - 3));
+          const srcW = Math.max(2, Math.ceil((texW * layer.repeat) / strips));
+          const safeSrcW = Math.min(srcW, texW - srcX);
+
+          ctx.save();
+          ctx.globalAlpha = clamp(stripAlpha, 0, 1);
+          ctx.translate(bx, by);
+          ctx.rotate(tiltAngle);
+          ctx.drawImage(tex, srcX, 0, safeSrcW, texH, -stripW * 0.5, -curtainH, stripW, curtainH);
+          ctx.restore();
+        }
       }
     }
-
-    const drawPlumeShape = (p, widthMul, heightMul) => {
-      const h = p.height * heightMul;
-      const w0 = p.baseHalfW * widthMul;
-      const wMid = w0 * 0.52;
-      const midX = p.bx + p.ux * (h * 0.52) + p.tx * (p.sway * 0.45);
-      const midY = p.by + p.uy * (h * 0.52) + p.ty * (p.sway * 0.45);
-      const topX = p.bx + p.ux * h + p.tx * (p.sway * heightMul);
-      const topY = p.by + p.uy * h + p.ty * (p.sway * heightMul);
-
-      ctx.beginPath();
-      ctx.moveTo(p.bx - p.tx * w0, p.by - p.ty * w0);
-      ctx.quadraticCurveTo(midX - p.tx * wMid, midY - p.ty * wMid, topX, topY);
-      ctx.quadraticCurveTo(midX + p.tx * wMid, midY + p.ty * wMid, p.bx + p.tx * w0, p.by + p.ty * w0);
-      ctx.closePath();
-    };
-
-    // 2. Pass A: Wide soft Gaussian bloom cloud (eliminates all sharp edges, creates volumetric glow)
-    ctx.save();
-    ctx.filter = 'blur(13px)';
-    for (const p of plumes) {
-      const grad = ctx.createLinearGradient(p.bx, p.by, p.tipX, p.tipY);
-      grad.addColorStop(0, `rgba(52, 235, 132, ${(p.alpha * 0.62).toFixed(3)})`);
-      grad.addColorStop(0.45, `rgba(34, 211, 188, ${(p.alpha * 0.36).toFixed(3)})`);
-      grad.addColorStop(0.82, `rgba(168, 85, 247, ${(p.alpha * 0.14).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = grad;
-      drawPlumeShape(p, 1.55, 1.18);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 3. Pass B: Sculpted silky emerald-lime vertical aurora plumes (softly feathered)
-    ctx.save();
-    ctx.filter = 'blur(3.5px)';
-    for (const p of plumes) {
-      const grad = ctx.createLinearGradient(p.bx, p.by, p.tipX, p.tipY);
-      grad.addColorStop(0, `rgba(187, 255, 208, ${(p.alpha * 0.88).toFixed(3)})`);
-      grad.addColorStop(0.28, `rgba(74, 245, 140, ${(p.alpha * 0.72).toFixed(3)})`);
-      grad.addColorStop(0.65, `rgba(34, 211, 218, ${(p.alpha * 0.34).toFixed(3)})`);
-      grad.addColorStop(0.88, `rgba(168, 85, 247, ${(p.alpha * 0.12).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = grad;
-      drawPlumeShape(p, 0.92, 1.0);
-      ctx.fill();
-    }
-    ctx.restore();
 
     ctx.restore();
   }
