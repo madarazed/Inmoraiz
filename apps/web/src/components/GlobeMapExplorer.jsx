@@ -348,7 +348,6 @@ class GlobeEngine {
     this.nextShootAt = performance.now() + 2600;
     this.moonEpoch = performance.now();
     this.auroraEpoch = performance.now() - 2500;
-    this.magnetEpoch = performance.now() - 50000;
     this.prevStarZoom = this.view.zoom;
     this.starWarp = 0;
     this.frame = 0;
@@ -1343,10 +1342,19 @@ class GlobeEngine {
   }
 
   getMagneticFieldActivity(now) {
-    // 60-second geomagnetic cycle: ~12s visible dipolar field, ~48s calm space
-    const cycleSec = ((now - this.magnetEpoch) / 1000) % 60;
-    if (cycleSec < 0 || cycleSec > 12) return 0;
-    const envelope = Math.sin((cycleSec / 12) * Math.PI);
+    // Synchronized with Moon/Satellite 34s orbit (24s visible, 10s hidden behind Earth):
+    // Never runs on initial load; fires right at ~1 min (58.5s-67.5s) and every ~68s
+    // strictly inside the 9s window when NEITHER the Moon NOR the Satellite is visible.
+    const elapsed = (now - this.moonEpoch) * 0.001;
+    if (elapsed < 58) return 0;
+    const cycleSec = 34;
+    const orbitIndex = Math.floor(elapsed / cycleSec);
+    if (orbitIndex % 2 !== 1) return 0;
+    const phaseTime = elapsed % cycleSec;
+    const winStart = 24.5;
+    const winDur = 9.0;
+    if (phaseTime < winStart || phaseTime > winStart + winDur) return 0;
+    const envelope = Math.sin(((phaseTime - winStart) / winDur) * Math.PI);
     return Math.pow(Math.max(0, envelope), 0.78);
   }
 
@@ -1358,7 +1366,7 @@ class GlobeEngine {
     if (activity <= 0.01) return;
 
     const { R, cx, cy, sp0, cp0 } = g;
-    const t = (now - this.magnetEpoch) * 0.001;
+    const t = (now - this.moonEpoch) * 0.001;
     const alphaBase = activity * zoomFade;
     const desktop = isDesktop();
     const stretchX = desktop ? 0.98 : 0.78;
@@ -1877,9 +1885,9 @@ class GlobeEngine {
     const zoomFade = 1 - smooth(this.minZoom + 0.55, this.minZoom + 1.35, this.view.zoom);
     if (zoomFade <= 0.01) return;
 
-    const cycleSec = 30;
+    const cycleSec = 34;
     const activeSec = 24;
-    const elapsed = (now - this.moonEpoch) * 0.001 + 3.5;
+    const elapsed = (now - this.moonEpoch) * 0.001;
     const orbitIndex = Math.floor(elapsed / cycleSec);
     const isSatellite = ((orbitIndex % 2) + 2) % 2 === 1;
     const phaseTime = ((elapsed % cycleSec) + cycleSec) % cycleSec;
