@@ -60,6 +60,7 @@
 
 .ir-globe-hero.is-deep .ir-globe-hero__copy {
   opacity: 0;
+  visibility: hidden;
   transform: translateY(20px);
   pointer-events: none;
 }
@@ -283,6 +284,8 @@
   left: 0;
   top: 0;
   pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
   border: 0;
   padding: 0;
   background: none;
@@ -973,8 +976,8 @@
   overflow-x: auto;
   padding: 6px 24px 8px;
   scrollbar-width: none;
-  scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
   pointer-events: auto;
 }
 
@@ -1011,9 +1014,10 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  z-index: 4;
+  z-index: 6;
   width: 38px;
   height: 38px;
+  touch-action: manipulation;
   border-radius: 999px;
   border: 1px solid rgba(34, 211, 238, 0.38);
   background: rgba(8, 12, 20, 0.92);
@@ -1154,6 +1158,14 @@
     padding-left: 16px;
     padding-right: 16px;
     font-size: 13px;
+  }
+
+  body.ir-map-strip-open .ir-social-float {
+    bottom: 132px;
+  }
+
+  body.ir-map-card-open .ir-social-float {
+    bottom: 360px;
   }
 }
 

@@ -1940,10 +1940,27 @@ class GlobeEngine {
       const priceLabel = formatShortPrice(p.price, p.location_country, op);
       b.setAttribute('aria-label', `${p.title || ''} ${priceLabel}`);
       b.innerHTML = `<span class="ir-mk__base"></span><span class="ir-mk__in"><span class="ir-mk__dot"></span>${priceLabel}</span>`;
-      b.addEventListener('click', (e) => {
+      let lastTrigger = 0;
+      let downPt = null;
+      const fireSelect = (e) => {
         e.stopPropagation();
+        const now = performance.now();
+        if (now - lastTrigger < 280) return;
+        lastTrigger = now;
         this.cb.onMarkerClick(p.id);
+      };
+      b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        downPt = { x: e.clientX, y: e.clientY };
       });
+      b.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        if (downPt && Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) < 14) {
+          fireSelect(e);
+        }
+        downPt = null;
+      });
+      b.addEventListener('click', fireSelect);
       this.markerPane.appendChild(b);
       this.markers.set(p.id, b);
     });
@@ -2045,10 +2062,28 @@ class GlobeEngine {
         el.type = 'button';
         el.className = 'ir-mk ir-mk--cluster';
         el.innerHTML = '<span class="ir-mk__in"></span>';
-        el.addEventListener('click', () => {
+        let lastClusterTap = 0;
+        let clusterDown = null;
+        const fireCluster = (e) => {
+          e.stopPropagation();
+          const now = performance.now();
+          if (now - lastClusterTap < 280) return;
+          lastClusterTap = now;
           const d = el._data;
           if (d) this.cb.onCluster(d);
+        };
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          clusterDown = { x: e.clientX, y: e.clientY };
         });
+        el.addEventListener('pointerup', (e) => {
+          e.stopPropagation();
+          if (clusterDown && Math.hypot(e.clientX - clusterDown.x, e.clientY - clusterDown.y) < 14) {
+            fireCluster(e);
+          }
+          clusterDown = null;
+        });
+        el.addEventListener('click', fireCluster);
         this.markerPane.appendChild(el);
         this.clusterPool[ci] = el;
       }
@@ -2263,6 +2298,11 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
             b[2] = Math.max(b[2], p._coords.lon);
             b[3] = Math.max(b[3], p._coords.lat);
           });
+          const span = Math.max(b[2] - b[0], b[3] - b[1]);
+          if (eng.view.zoom >= MAP_CFG.maxZoom - 0.5 || span < 0.0006) {
+            selectProperty(items[0].id, true);
+            return;
+          }
           const pad = 0.005;
           b[0] -= pad;
           b[1] -= pad;
@@ -2392,6 +2432,14 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
   const showBarrios = zoom >= MAP_CFG.showPropertiesFrom;
   const showStrip = showBarrios && !selectedProperty && enrichedProps.length > 0;
 
+  useEffect(() => {
+    document.body.classList.toggle('ir-map-strip-open', Boolean(showStrip));
+    document.body.classList.toggle('ir-map-card-open', Boolean(selectedProperty));
+    return () => {
+      document.body.classList.remove('ir-map-strip-open', 'ir-map-card-open');
+    };
+  }, [showStrip, selectedProperty]);
+
   const useStripScroll = (active, itemCount) => {
     const ref = useRef(null);
     const [arrows, setArrows] = useState({ prev: false, next: false });
@@ -2407,16 +2455,26 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
     useEffect(() => {
       if (!active) return;
       const raf = requestAnimationFrame(update);
+      const t1 = setTimeout(update, 200);
       window.addEventListener('resize', update);
       return () => {
         cancelAnimationFrame(raf);
+        clearTimeout(t1);
         window.removeEventListener('resize', update);
       };
     }, [active, itemCount, update]);
 
-    const scrollBy = useCallback((delta) => {
-      ref.current?.scrollBy({ left: delta, behavior: 'smooth' });
-    }, []);
+    const scrollBy = useCallback(
+      (delta) => {
+        const el = ref.current;
+        if (!el) return;
+        const dir = delta < 0 ? -1 : 1;
+        const step = Math.max(Math.abs(delta), Math.round(el.clientWidth * 0.78));
+        el.scrollTo({ left: Math.max(0, el.scrollLeft + dir * step), behavior: 'smooth' });
+        setTimeout(update, 360);
+      },
+      [update]
+    );
 
     return { ref, arrows, update, scrollBy };
   };
@@ -2719,7 +2777,11 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
                 <button
                   type="button"
                   className="ir-strip-arrow ir-strip-arrow--prev"
-                  onClick={() => propStrip.scrollBy(-310)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    propStrip.scrollBy(-310);
+                  }}
                   aria-label={t('common.previous')}
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -2778,7 +2840,11 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
                 <button
                   type="button"
                   className="ir-strip-arrow ir-strip-arrow--next"
-                  onClick={() => propStrip.scrollBy(310)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    propStrip.scrollBy(310);
+                  }}
                   aria-label={t('common.next')}
                 >
                   <ChevronRight className="w-5 h-5" />

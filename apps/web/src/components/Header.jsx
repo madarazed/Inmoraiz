@@ -470,7 +470,7 @@ const Header = () => {
         </AnimatePresence>
       </header>
 
-      <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-2 sm:gap-2.5">
+      <div className="ir-social-float fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-2 sm:gap-2.5 transition-[bottom] duration-300 ease-out">
         <a
           href={INSTAGRAM_URL}
           target="_blank"
