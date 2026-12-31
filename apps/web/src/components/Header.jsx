@@ -142,7 +142,7 @@ const Header = () => {
         >
           <div
             className={`flex items-center justify-between gap-3 transition-[height] duration-300 ${
-              scrolled ? 'h-[58px]' : 'h-[72px] max-w-7xl mx-auto'
+              scrolled ? 'h-[58px]' : 'h-[72px] max-w-[1600px] mx-auto'
             }`}
           >
             <Link

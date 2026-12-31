@@ -206,11 +206,10 @@ const HomePage = ({ preloaderActive = false }) => {
 
           <Reveal
             delay={0.08}
-            className={`rounded-3xl border p-4 md:p-6 mb-8 space-y-4 ${
-              isLight
-                ? 'bg-white border-slate-200 shadow-[0_10px_30px_-14px_rgba(7,59,112,0.14)]'
-                : 'bg-[#080c14]/75 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
-            }`}
+            className={`rounded-3xl border p-4 md:p-6 mb-8 space-y-4 ${isLight
+              ? 'bg-white border-slate-200 shadow-[0_10px_30px_-14px_rgba(7,59,112,0.14)]'
+              : 'bg-[#080c14]/75 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
+              }`}
           >
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
@@ -433,8 +432,8 @@ const HomePage = ({ preloaderActive = false }) => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="bg-[#080c14] rounded-2xl overflow-hidden border border-white/10">
                   <div className="h-56 bg-white/5 animate-pulse" />
                   <div className="p-5 space-y-3">
@@ -447,15 +446,15 @@ const HomePage = ({ preloaderActive = false }) => {
             </div>
           ) : filteredProperties.length > 0 ? (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProperties.slice(0, 9).map((property, index) => (
-                  <RevealCard key={property.id} index={index}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {filteredProperties.slice(0, 12).map((property, index) => (
+                  <RevealCard key={property.id} index={index} className="h-full">
                     <PropertyCard property={property} onLocateOnMap={locatePropertyOnMap} />
                   </RevealCard>
                 ))}
               </div>
 
-              {filteredProperties.length > 9 && (
+              {filteredProperties.length > 12 && (
                 <Reveal className="mt-10 flex justify-center">
                   <Link to="/catalog">
                     <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
@@ -477,9 +476,8 @@ const HomePage = ({ preloaderActive = false }) => {
             </>
           ) : (
             <Reveal
-              className={`text-center py-14 rounded-3xl border border-dashed ${
-                isLight ? 'bg-white border-slate-300' : 'bg-[#080c14]/75 border-white/15'
-              }`}
+              className={`text-center py-14 rounded-3xl border border-dashed ${isLight ? 'bg-white border-slate-300' : 'bg-[#080c14]/75 border-white/15'
+                }`}
             >
               <Home className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-60" />
               <h3 className={`font-display text-xl font-bold mb-1 ${isLight ? 'text-[#073B70]' : 'text-white'}`}>
@@ -510,11 +508,10 @@ const HomePage = ({ preloaderActive = false }) => {
         {/* Featured Properties — Editorial Asymmetric Showcase */}
         {leadFeatured && (
           <section
-            className={`py-16 md:py-20 ${
-              isLight ? 'bg-white border-y border-slate-200' : 'bg-gradient-to-b from-transparent via-[#040a16]/40 to-transparent'
-            }`}
+            className={`py-16 md:py-20 ${isLight ? 'bg-white border-y border-slate-200' : 'bg-gradient-to-b from-transparent via-[#040a16]/40 to-transparent'
+              }`}
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="app-container">
               <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                 <div>
                   <span
@@ -645,11 +642,10 @@ const HomePage = ({ preloaderActive = false }) => {
                         <motion.article
                           whileHover={{ y: -3 }}
                           whileTap={{ scale: 0.99 }}
-                          className={`group rounded-2xl border overflow-hidden shadow-md transition-all duration-300 flex flex-col sm:flex-row h-full ${
-                            isLight
-                              ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/45'
-                              : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
-                          }`}
+                          className={`group rounded-2xl border overflow-hidden shadow-md transition-all duration-300 flex flex-col sm:flex-row h-full ${isLight
+                            ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/45'
+                            : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
+                            }`}
                         >
                           <div className={`relative sm:w-44 h-44 sm:h-auto shrink-0 overflow-hidden ${isLight ? 'bg-slate-100' : 'bg-black'}`}>
                             <img
@@ -758,11 +754,12 @@ const HomePage = ({ preloaderActive = false }) => {
             <p className="text-muted-foreground text-lg">{t('home.howSubtitle')}</p>
           </Reveal>
           <ol className="relative grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div
-              className={`hidden md:block absolute top-11 left-[16%] right-[16%] h-0.5 border-t-2 border-dashed pointer-events-none ${isLight ? 'border-brand-blue/25' : 'border-cyan-400/25'
-                }`}
-              aria-hidden="true"
-            />
+            {isLight && (
+              <div
+                className="hidden md:block absolute top-11 left-[16%] right-[16%] h-0.5 border-t-2 border-dashed border-brand-blue/25 pointer-events-none"
+                aria-hidden="true"
+              />
+            )}
             {[
               { n: '01', icon: Compass, title: t('home.step1Title'), text: t('home.step1Text'), scale: t('home.step1Scale') },
               { n: '02', icon: MapPin, title: t('home.step2Title'), text: t('home.step2Text'), scale: t('home.step2Scale') },
@@ -770,11 +767,10 @@ const HomePage = ({ preloaderActive = false }) => {
             ].map((step, idx) => (
               <RevealCard key={step.n} index={idx}>
                 <li
-                  className={`relative h-full rounded-3xl border p-7 shadow-sm hover:-translate-y-1 transition-all duration-300 flex flex-col ${
-                    isLight
-                      ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/40'
-                      : 'bg-[#080c14]/78 border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
-                  }`}
+                  className={`relative h-full rounded-3xl border p-7 shadow-sm hover:-translate-y-1 transition-all duration-300 flex flex-col ${isLight
+                    ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/40'
+                    : 'bg-[#080c14]/78 border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
+                    }`}
                 >
                   <div className="flex items-center justify-between mb-5">
                     <span
@@ -808,7 +804,7 @@ const HomePage = ({ preloaderActive = false }) => {
         </section>
 
         {/* Advantages */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 md:pb-20">
+        <section className="app-container pb-16 md:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <Reveal className="lg:col-span-4 lg:sticky lg:top-24">
               <h2 className={`font-display text-3xl md:text-4xl font-extrabold mb-3 text-balance ${isLight ? 'text-[#073B70]' : 'text-white'}`}>
@@ -825,11 +821,10 @@ const HomePage = ({ preloaderActive = false }) => {
               ].map((item, idx) => (
                 <RevealCard key={item.title} index={idx}>
                   <li
-                    className={`h-full rounded-2xl border p-6 flex gap-4 shadow-sm transition-all duration-200 ${
-                      isLight
-                        ? 'bg-white border-slate-200 hover:shadow-md hover:border-primary/40'
-                        : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
-                    }`}
+                    className={`h-full rounded-2xl border p-6 flex gap-4 shadow-sm transition-all duration-200 ${isLight
+                      ? 'bg-white border-slate-200 hover:shadow-md hover:border-primary/40'
+                      : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
+                      }`}
                   >
                     <span
                       className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${isLight
@@ -854,17 +849,16 @@ const HomePage = ({ preloaderActive = false }) => {
 
         {/* Real Platform Counters */}
         <section
-          className={`relative overflow-hidden text-white py-16 ${
-            isLight
-              ? 'bg-[#04223F] border-y border-[#04223F]'
-              : 'bg-gradient-to-b from-transparent via-[#050b16]/45 to-transparent'
-          }`}
+          className={`relative overflow-hidden text-white py-16 ${isLight
+            ? 'bg-[#04223F] border-y border-[#04223F]'
+            : 'bg-gradient-to-b from-transparent via-[#050b16]/45 to-transparent'
+            }`}
         >
           <div
             className="absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgba(34,211,238,0.14),transparent)] pointer-events-none"
             aria-hidden="true"
           />
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-4 gap-5 text-center">
+          <div className="relative app-container grid grid-cols-2 md:grid-cols-4 gap-5 text-center">
             {[
               { icon: Building2, value: String(rawProperties.length), label: t('home.statsRealProperties') },
               { icon: MapPin, value: String(uniqueCities), label: t('home.statsCities') },
@@ -885,11 +879,10 @@ const HomePage = ({ preloaderActive = false }) => {
         {/* Publish CTA with Live Listing Mockup Preview */}
         <section className="section-container" id="publicar">
           <Reveal
-            className={`relative overflow-hidden border text-white rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl ${
-              isLight
-                ? 'bg-[#04223F] border-[#04223F]'
-                : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-black/75 border-white/10'
-            }`}
+            className={`relative overflow-hidden border text-white rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl ${isLight
+              ? 'bg-[#04223F] border-[#04223F]'
+              : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-black/75 border-white/10'
+              }`}
           >
             <div
               className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"
@@ -981,13 +974,12 @@ const HomePage = ({ preloaderActive = false }) => {
         </section>
 
         {/* Final Banner */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+        <section className="app-container pb-20">
           <Reveal
-            className={`relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-8 rounded-3xl border p-8 md:p-12 shadow-xl ${
-              isLight
-                ? 'bg-gradient-to-br from-white via-white to-emerald-50/80 border-slate-200'
-                : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-cyan-950/35 border-white/10'
-            }`}
+            className={`relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-8 rounded-3xl border p-8 md:p-12 shadow-xl ${isLight
+              ? 'bg-gradient-to-br from-white via-white to-emerald-50/80 border-slate-200'
+              : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-cyan-950/35 border-white/10'
+              }`}
           >
             <div className="max-w-2xl">
               <h2 className={`font-display text-3xl md:text-5xl font-extrabold mb-3 tracking-tight text-balance ${isLight ? 'text-[#073B70]' : 'text-white'}`}>

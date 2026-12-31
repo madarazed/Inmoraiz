@@ -283,7 +283,7 @@ const PropertyCatalogPage = () => {
             }`}
             aria-hidden="true"
           />
-          <Reveal className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <Reveal className="relative app-container text-center">
             <h1 className="font-display text-4xl md:text-5xl font-extrabold mb-3 text-balance">
               {t('catalog.title')}
             </h1>
@@ -291,7 +291,7 @@ const PropertyCatalogPage = () => {
           </Reveal>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="app-container py-12">
           <div className="flex flex-col lg:flex-row gap-8">
             <aside className="hidden lg:block w-80 flex-shrink-0">
               <Reveal
@@ -357,7 +357,7 @@ const PropertyCatalogPage = () => {
                   </Button>
                 </div>
               ) : loading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
                   {[1, 2, 3, 4, 5, 6].map((i) => (
                     <div key={i} className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border">
                       <div className="h-56 bg-muted animate-pulse" />
@@ -371,7 +371,7 @@ const PropertyCatalogPage = () => {
                 </div>
               ) : properties.length > 0 ? (
                 <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
                     {properties.map((property, index) => (
                       <RevealCard key={property.id} index={index} stagger={0.04} className="h-full">
                         <PropertyCard property={property} />

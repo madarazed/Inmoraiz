@@ -146,7 +146,7 @@ const UserDashboardPage = () => {
       </Helmet>
 
       <div className="min-h-screen bg-background dark:bg-transparent py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="app-container">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div>
               <h1 className="font-display text-4xl font-extrabold text-navy mb-2 text-balance">{t('dash.title')}</h1>

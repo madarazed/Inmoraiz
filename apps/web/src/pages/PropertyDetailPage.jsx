@@ -220,7 +220,7 @@ const PropertyDetailPage = () => {
 
       <div className="min-h-screen bg-background dark:bg-transparent">
         {/* Ambient Glass Frame Gallery: full uncropped photos + thumbnail strip */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div className="app-container pt-6">
           <div
             className={`relative overflow-hidden rounded-3xl border shadow-xl h-[360px] sm:h-[480px] lg:h-[580px] ${
               isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#060911] border-white/10'
@@ -398,7 +398,7 @@ const PropertyDetailPage = () => {
           </div>
         )}
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="app-container py-12">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
             <div className="lg:col-span-2">
               <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
