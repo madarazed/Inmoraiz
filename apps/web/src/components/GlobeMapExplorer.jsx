@@ -1518,17 +1518,19 @@ class GlobeEngine {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
 
-    // Subtle cosmic nebula glow anchored behind the Earth
+    // Subtle cosmic nebula glow anchored behind the Earth in dark mode only (light mode keeps pure crisp black space without blue tint)
     const gcx = this.cx();
     const gcy = this.cy();
     const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
-    const nebRadius = isLightMode ? Math.max(this.W, this.H) * 0.55 : Math.min(this.W, this.H) * 0.42;
-    const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
-    neb.addColorStop(0, isLightMode ? 'rgba(8, 120, 206, 0.16)' : 'rgba(8, 120, 206, 0.14)');
-    neb.addColorStop(0.5, isLightMode ? 'rgba(18, 72, 138, 0.08)' : 'rgba(18, 72, 138, 0.05)');
-    neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
-    ctx.fillStyle = neb;
-    ctx.fillRect(0, 0, this.W, this.H);
+    if (!isLightMode) {
+      const nebRadius = Math.min(this.W, this.H) * 0.42;
+      const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
+      neb.addColorStop(0, 'rgba(8, 120, 206, 0.14)');
+      neb.addColorStop(0.5, 'rgba(18, 72, 138, 0.05)');
+      neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, this.W, this.H);
+    }
 
     // Zoom warp intensity (only during deep user-triggered inward flight, never during initial intro settle)
     const dz = this.anim && this.view.zoom > this.minZoom + 0.55 ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
