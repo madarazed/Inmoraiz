@@ -1236,37 +1236,37 @@ class GlobeEngine {
     const t = (now - this.magnetEpoch) * 0.001;
     const alphaBase = activity * zoomFade;
     const desktop = isDesktop();
-    const stretchX = desktop ? 0.92 : 0.74;
-    const stretchY = 1.04;
-    const shells = [1.32, 1.54, 1.78, 2.04, 2.32];
+    const stretchX = desktop ? 0.98 : 0.78;
+    const stretchY = 1.12;
+    const shells = [1.3, 1.54, 1.8, 2.08, 2.38];
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Subtle polar cusp energy glow at North & South magnetic poles
+    // Luminous polar cusp energy glow at North & South magnetic poles
     const northY = cy - R * cp0 * 0.98;
     const southY = cy + R * cp0 * 0.98;
     for (const py of [northY, southY]) {
-      const cusp = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.42);
-      cusp.addColorStop(0, `rgba(110, 231, 255, ${(alphaBase * 0.24).toFixed(3)})`);
-      cusp.addColorStop(0.5, `rgba(14, 165, 233, ${(alphaBase * 0.1).toFixed(3)})`);
+      const cusp = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.5);
+      cusp.addColorStop(0, `rgba(125, 236, 255, ${(alphaBase * 0.34).toFixed(3)})`);
+      cusp.addColorStop(0.45, `rgba(14, 165, 233, ${(alphaBase * 0.16).toFixed(3)})`);
       cusp.addColorStop(1, 'rgba(14, 165, 233, 0)');
       ctx.fillStyle = cusp;
       ctx.beginPath();
-      ctx.arc(cx, py, R * 0.42, 0, TAU);
+      ctx.arc(cx, py, R * 0.5, 0, TAU);
       ctx.fill();
     }
 
-    const sampleCount = 56;
-    const tiltShiftY = R * sp0 * 0.08;
+    const sampleCount = 60;
+    const tiltShiftY = R * sp0 * 0.07;
 
     for (let sIdx = 0; sIdx < shells.length; sIdx++) {
       const L = shells[sIdx];
-      const shellFade = 1 - sIdx * 0.13;
-      const breathe = 1 + 0.025 * Math.sin(t * 1.4 - sIdx * 0.65);
-      const maxTheta = Math.acos(Math.sqrt(clamp(0.92 / L, 0.08, 0.96)));
+      const shellFade = 1 - sIdx * 0.11;
+      const breathe = 1 + 0.022 * Math.sin(t * 1.35 - sIdx * 0.65);
+      const maxTheta = Math.acos(Math.sqrt(clamp(0.9 / L, 0.08, 0.96)));
 
       for (const side of [-1, 1]) {
         const pts = [];
@@ -1281,36 +1281,42 @@ class GlobeEngine {
           pts.push([x, y]);
         }
 
-        // Soft outer luminous halo
         ctx.beginPath();
         ctx.moveTo(pts[0][0], pts[0][1]);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.strokeStyle = `rgba(34, 211, 238, ${(alphaBase * shellFade * 0.18).toFixed(3)})`;
-        ctx.lineWidth = Math.max(3.2, 6.2 - sIdx * 0.65);
+
+        // Pass 1: Wide diffused cyan-blue neon outer bloom
+        ctx.strokeStyle = `rgba(14, 165, 233, ${(alphaBase * shellFade * 0.22).toFixed(3)})`;
+        ctx.lineWidth = Math.max(9, 17 - sIdx * 1.5);
         ctx.stroke();
 
-        // Crisp dipole field filament core
-        ctx.strokeStyle = `rgba(125, 226, 255, ${(alphaBase * shellFade * 0.54).toFixed(3)})`;
-        ctx.lineWidth = Math.max(0.9, 1.45 - sIdx * 0.1);
+        // Pass 2: Medium bright cyan glow
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(alphaBase * shellFade * 0.4).toFixed(3)})`;
+        ctx.lineWidth = Math.max(3.4, 6.0 - sIdx * 0.48);
+        ctx.stroke();
+
+        // Pass 3: Crisp luminous filament core
+        ctx.strokeStyle = `rgba(186, 242, 255, ${(alphaBase * shellFade * 0.78).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.25, 2.05 - sIdx * 0.14);
         ctx.stroke();
 
         // Traveling geomagnetic energy pulse from North to South pole
         const pulseCenter = ((t * 0.34 + sIdx * 0.19 + (side > 0 ? 0.5 : 0)) % 1);
-        const startIdx = Math.max(0, Math.floor((pulseCenter - 0.14) * sampleCount));
-        const endIdx = Math.min(sampleCount, Math.ceil((pulseCenter + 0.14) * sampleCount));
+        const startIdx = Math.max(0, Math.floor((pulseCenter - 0.15) * sampleCount));
+        const endIdx = Math.min(sampleCount, Math.ceil((pulseCenter + 0.15) * sampleCount));
         if (endIdx > startIdx + 1) {
           const pA = pts[startIdx];
           const pB = pts[endIdx];
           const pGrad = ctx.createLinearGradient(pA[0], pA[1], pB[0], pB[1]);
-          const pAlpha = alphaBase * shellFade * 0.72;
-          pGrad.addColorStop(0, 'rgba(186, 244, 255, 0)');
-          pGrad.addColorStop(0.5, `rgba(186, 244, 255, ${pAlpha.toFixed(3)})`);
-          pGrad.addColorStop(1, 'rgba(186, 244, 255, 0)');
+          const pAlpha = alphaBase * shellFade * 0.9;
+          pGrad.addColorStop(0, 'rgba(224, 249, 255, 0)');
+          pGrad.addColorStop(0.5, `rgba(224, 249, 255, ${pAlpha.toFixed(3)})`);
+          pGrad.addColorStop(1, 'rgba(224, 249, 255, 0)');
           ctx.beginPath();
           ctx.moveTo(pA[0], pA[1]);
           for (let i = startIdx + 1; i <= endIdx; i++) ctx.lineTo(pts[i][0], pts[i][1]);
           ctx.strokeStyle = pGrad;
-          ctx.lineWidth = Math.max(1.8, 2.6 - sIdx * 0.2);
+          ctx.lineWidth = Math.max(2.2, 3.2 - sIdx * 0.22);
           ctx.stroke();
         }
       }
@@ -1325,243 +1331,153 @@ class GlobeEngine {
 
     const auroraAct = this.getAuroraActivity(now);
     const magAct = this.getMagneticFieldActivity(now);
-    // Magnetic storm every 60s boosts active auroras by ~24% and gently excites the poles
-    const baseActivity = Math.min(1.24, Math.max(auroraAct * (1 + magAct * 0.24), magAct * 0.65));
+    const baseActivity = Math.min(1.25, Math.max(auroraAct * (1 + magAct * 0.24), magAct * 0.72));
     if (baseActivity <= 0.01) return;
 
-    const { R, cx, cy, lam0, sp0, cp0 } = g;
+    const { R, cx, cy } = g;
     const t = (now - this.auroraEpoch) * 0.001;
     const cycleSec = ((now - this.auroraEpoch) / 1000) % 22;
     const waveProg = clamp(cycleSec / 11.5, 0, 1);
     const alphaBase = baseActivity * zoomFade;
     const stormScale = 1 + magAct * 0.16;
 
-    // Dual-pole luminous aurora ovals (Arctic North + Antarctic South)
-    const bands = [
-      { baseLat: 68.4, amp: 2.8, freq: 2, speed: 0.52, hScale: 0.195, primary: true, pole: 1 },
-      { baseLat: 73.0, amp: 2.2, freq: 3, speed: -0.44, hScale: 0.145, primary: false, pole: 1 },
-      { baseLat: -69.2, amp: 2.5, freq: 2, speed: -0.48, hScale: 0.155, primary: true, pole: -1 },
-      { baseLat: -73.8, amp: 1.9, freq: 3, speed: 0.38, hScale: 0.115, primary: false, pole: -1 },
-    ];
-
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
-    // 1. Reflected emerald-cyan glow on polar clouds & atmosphere inside the Earth disc
+    // 1. Reflected emerald-green atmospheric glow over polar clouds inside the Earth disc
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, TAU);
     ctx.clip();
     for (const [py, strength] of [
-      [cy - R * 0.92, 0.32],
-      [cy + R * 0.92, 0.22],
+      [cy - R * 0.89, 0.46],
+      [cy + R * 0.91, 0.34],
     ]) {
-      const groundGlow = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.48);
-      groundGlow.addColorStop(0, `rgba(74, 255, 148, ${(alphaBase * strength).toFixed(3)})`);
-      groundGlow.addColorStop(0.5, `rgba(34, 211, 238, ${(alphaBase * strength * 0.42).toFixed(3)})`);
+      const groundGlow = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.56);
+      groundGlow.addColorStop(0, `rgba(74, 255, 138, ${(alphaBase * strength).toFixed(3)})`);
+      groundGlow.addColorStop(0.45, `rgba(34, 211, 188, ${(alphaBase * strength * 0.46).toFixed(3)})`);
       groundGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
       ctx.fillStyle = groundGlow;
-      ctx.beginPath();
-      ctx.arc(cx, py, R * 0.48, 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Soft outer polar crown haze blending auroras into the blue Rayleigh atmosphere
-    for (const [py, strength] of [
-      [cy - R * 0.98, 0.3],
-      [cy + R * 0.98, 0.2],
-    ]) {
-      const crown = ctx.createRadialGradient(cx, py, R * 0.06, cx, py, R * 0.56);
-      crown.addColorStop(0, `rgba(74, 255, 148, ${(alphaBase * strength).toFixed(3)})`);
-      crown.addColorStop(0.45, `rgba(34, 211, 238, ${(alphaBase * strength * 0.45).toFixed(3)})`);
-      crown.addColorStop(0.8, `rgba(168, 85, 247, ${(alphaBase * strength * 0.14).toFixed(3)})`);
-      crown.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = crown;
       ctx.beginPath();
       ctx.arc(cx, py, R * 0.56, 0, TAU);
       ctx.fill();
     }
+    ctx.restore();
 
-    // 3. Silky folded curtains with traveling wave ignition, crisp emerald base & subtle violet tips
-    for (const band of bands) {
-      const steps = 112;
-      const pts = [];
+    // Build sculpted volumetric aurora plumes across North & South polar arcs (zero hard edges)
+    const poles = [
+      { pole: 1, baseAngle: -Math.PI / 2, spreadDeg: 48, count: 11, scale: 1.0, strength: 1.0 },
+      { pole: -1, baseAngle: Math.PI / 2, spreadDeg: 44, count: 9, scale: 0.82, strength: 0.82 },
+    ];
 
-      for (let i = 0; i <= steps; i++) {
-        const frac = i / steps;
-        const lonDeg = -180 + frac * 360;
-        const lam = lonDeg * D2R;
-        const latDeg =
-          band.baseLat +
-          band.amp * Math.sin(band.freq * lam + t * band.speed) +
-          1.45 * Math.cos(5 * lam - t * 0.68 * band.pole) +
-          0.65 * Math.sin(8 * lam + t * 1.15);
-        const phi = latDeg * D2R;
+    const plumes = [];
+    for (const cfg of poles) {
+      for (let i = 0; i < cfg.count; i++) {
+        const u = cfg.count > 1 ? (i / (cfg.count - 1)) * 2 - 1 : 0; // -1 .. +1
+        // Gentle organic spacing jitter & slow solar-wind drift
+        const drift = Math.sin(t * 0.45 * cfg.pole + i * 1.73) * 0.055;
+        const normPos = clamp(u + drift, -0.96, 0.96);
+        const angle = cfg.baseAngle + normPos * (cfg.spreadDeg * D2R);
 
-        const dl = lam - lam0;
-        const cp = Math.cos(phi);
-        const sp = Math.sin(phi);
-        const cdl = Math.cos(dl);
-        const cosc = sp0 * sp + cp0 * cp * cdl;
+        // Smooth Gaussian edge fade so outer plumes melt invisibly into black space
+        const edgeFade = Math.pow(Math.max(0, Math.cos(normPos * Math.PI * 0.5)), 1.35);
 
-        if (cosc <= -0.15) {
-          pts.push(null);
-          continue;
-        }
-
-        const x = cx + R * cp * Math.sin(dl);
-        const y = cy - R * (cp0 * sp - sp0 * cp * cdl);
-        const dist = Math.hypot(x - cx, y - cy) || 1;
-
-        // Upward polar projection direction + organic tangential silk sway at the top
-        const rnx = (x - cx) / dist;
-        const rny = (y - cy) / dist;
-        const nx = rnx * 0.7;
-        const ny = rny * 0.7 - band.pole * 0.38;
-        const nLen = Math.hypot(nx, ny) || 1;
-        const ux = nx / nLen;
-        const uy = ny / nLen;
-        const txDir = -uy;
-        const tyDir = ux;
-
-        // Traveling wave ignition across the polar oval (sweeps gently left-to-right on entry/exit)
-        const screenPhase = clamp((x - (cx - R)) / Math.max(1, R * 2), 0, 1);
+        // Traveling wave ignition across the pole
+        const screenPhase = (normPos + 1) * 0.5;
         const waveEnv =
           auroraAct > 0.01
             ? Math.sin(clamp((waveProg * 1.38 - screenPhase * 0.38) * Math.PI, 0, Math.PI))
             : 1;
-        const ignition = Math.max(magAct * 0.75, Math.pow(Math.max(0, waveEnv), 0.68));
+        const ignition = Math.max(magAct * 0.78, Math.pow(Math.max(0, waveEnv), 0.65));
 
-        // Organic silk fold & shimmer harmonics
-        const w1 = 0.5 + 0.5 * Math.sin(lam * 8 + t * 1.95 * band.pole + (band.primary ? 0 : 1.7));
-        const w2 = 0.5 + 0.5 * Math.cos(lam * 13 - t * 1.35);
-        const w3 = 0.5 + 0.5 * Math.sin(lam * 4 + t * 0.85);
-        const shimmer = 0.3 + 0.7 * w1 * (0.5 + 0.5 * w2);
-        const foldBoost = 0.72 + 0.45 * Math.pow(w3, 2);
+        // Uneven flame-like height variation + natural gaps between bright plumes
+        const hWave1 = 0.5 + 0.5 * Math.sin(i * 2.35 + t * 1.15 * cfg.pole);
+        const hWave2 = 0.5 + 0.5 * Math.cos(i * 4.1 - t * 0.85);
+        const intensity = (0.38 + 0.62 * hWave1) * (0.65 + 0.35 * hWave2);
+        const alpha = alphaBase * cfg.strength * edgeFade * ignition * intensity;
+        if (alpha <= 0.02) continue;
 
-        const limbBoost = 0.52 + 0.9 * Math.pow(clamp(dist / R, 0, 1), 1.3);
-        const height = R * band.hScale * stormScale * (0.4 + 0.92 * shimmer) * limbBoost;
-        const sway =
-          R *
-          (0.028 * Math.sin(lam * 6 + t * 1.35 * band.pole) +
-            0.014 * Math.cos(lam * 11 - t * 1.95)) *
-          (0.6 + 0.4 * limbBoost);
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        // Slightly favor vertical polar rise for towering curtains like ISS imagery
+        const riseX = dirX * 0.62;
+        const riseY = dirY * 0.62 - cfg.pole * 0.44;
+        const riseLen = Math.hypot(riseX, riseY) || 1;
+        const ux = riseX / riseLen;
+        const uy = riseY / riseLen;
+        const tx = -uy;
+        const ty = ux;
 
-        const vis = smooth(-0.15, 0.22, cosc);
-        const regionalPulse = 0.5 + 0.5 * Math.sin(lam * 2.0 + (band.pole > 0 ? 0.85 : 2.15) + t * 0.26);
-        const poleWeight = band.pole > 0 ? 1.0 : 0.78;
+        // Anchor slightly inside the polar limb so plumes blend seamlessly into the atmosphere
+        const bx = cx + dirX * (R * 0.94);
+        const by = cy + dirY * (R * 0.94);
+        const height = R * cfg.scale * stormScale * (0.14 + 0.17 * hWave1 * (0.7 + 0.3 * edgeFade));
+        const baseHalfW = R * (0.042 + 0.026 * hWave2) * (0.75 + 0.25 * edgeFade);
+        const sway = R * 0.032 * Math.sin(i * 1.9 + t * 1.05 * cfg.pole);
 
-        pts.push({
-          x,
-          y,
-          tx: x + ux * height + txDir * sway,
-          ty: y + uy * height + tyDir * sway,
-          vtx: x + ux * (height * 1.32) + txDir * (sway * 1.35),
-          vty: y + uy * (height * 1.32) + tyDir * (sway * 1.35),
-          a:
-            alphaBase *
-            ignition *
-            vis *
-            regionalPulse *
-            poleWeight *
-            foldBoost *
-            (0.42 + 0.58 * shimmer) *
-            (band.primary ? 0.78 : 0.46),
+        plumes.push({
+          bx,
+          by,
+          ux,
+          uy,
+          tx,
+          ty,
+          height,
+          baseHalfW,
+          sway,
+          alpha,
+          tipX: bx + ux * height + tx * sway,
+          tipY: by + uy * height + ty * sway,
         });
       }
-
-      // Layer A + B: Soft extended veil + main silky curtain with real atmospheric spectrum
-      for (let i = 0; i < pts.length - 1; i++) {
-        const p0 = pts[i];
-        const p1 = pts[i + 1];
-        if (!p0 || !p1) continue;
-        const segAlpha = Math.min(p0.a, p1.a);
-        if (segAlpha <= 0.015) continue;
-
-        const mx = (p0.x + p1.x) * 0.5;
-        const my = (p0.y + p1.y) * 0.5;
-        const mtx = (p0.tx + p1.tx) * 0.5;
-        const mty = (p0.ty + p1.ty) * 0.5;
-
-        // Soft tall atmospheric veil (adds silk depth and faint violet upper crest)
-        if (band.primary) {
-          const mvx = (p0.vtx + p1.vtx) * 0.5;
-          const mvy = (p0.vty + p1.vty) * 0.5;
-          const veilGrad = ctx.createLinearGradient(mx, my, mvx, mvy);
-          veilGrad.addColorStop(0, `rgba(74, 255, 148, ${(segAlpha * 0.34).toFixed(3)})`);
-          veilGrad.addColorStop(0.42, `rgba(34, 211, 238, ${(segAlpha * 0.22).toFixed(3)})`);
-          veilGrad.addColorStop(0.76, `rgba(192, 132, 252, ${(segAlpha * 0.16).toFixed(3)})`);
-          veilGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-          ctx.fillStyle = veilGrad;
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.lineTo(p1.vtx, p1.vty);
-          ctx.lineTo(p0.vtx, p0.vty);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        // Main silky ribbon curtain: crisp bright emerald base -> cyan -> faint violet tip
-        const grad = ctx.createLinearGradient(mx, my, mtx, mty);
-        if (band.primary) {
-          grad.addColorStop(0, `rgba(134, 255, 178, ${(segAlpha * 0.94).toFixed(3)})`);
-          grad.addColorStop(0.24, `rgba(52, 245, 152, ${(segAlpha * 0.78).toFixed(3)})`);
-          grad.addColorStop(0.58, `rgba(34, 211, 238, ${(segAlpha * 0.42).toFixed(3)})`);
-          grad.addColorStop(0.84, `rgba(168, 85, 247, ${(segAlpha * 0.18).toFixed(3)})`);
-          grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-        } else {
-          grad.addColorStop(0, `rgba(110, 255, 168, ${(segAlpha * 0.72).toFixed(3)})`);
-          grad.addColorStop(0.45, `rgba(56, 224, 242, ${(segAlpha * 0.4).toFixed(3)})`);
-          grad.addColorStop(0.82, `rgba(192, 132, 252, ${(segAlpha * 0.14).toFixed(3)})`);
-          grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-        }
-
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.lineTo(p1.tx, p1.ty);
-        ctx.lineTo(p0.tx, p0.ty);
-        ctx.closePath();
-        ctx.fill();
-
-        // Crisp luminous lower rim (characteristic sharp bottom edge of real auroral ovals)
-        if (band.primary && segAlpha > 0.12) {
-          ctx.strokeStyle = `rgba(187, 255, 210, ${(segAlpha * 0.76).toFixed(3)})`;
-          ctx.lineWidth = 1.65;
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.stroke();
-        }
-
-        // Layer C: Silky vertical curtain filaments with soft shimmer
-        if (i % 2 === 0 && segAlpha > 0.09) {
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = band.primary ? 2.2 : 1.4;
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p0.tx, p0.ty);
-          ctx.stroke();
-
-          if (band.primary && segAlpha > 0.22) {
-            const coreGrad = ctx.createLinearGradient(p0.x, p0.y, p0.tx, p0.ty);
-            coreGrad.addColorStop(0, `rgba(220, 255, 232, ${(segAlpha * 0.78).toFixed(3)})`);
-            coreGrad.addColorStop(0.4, `rgba(74, 255, 148, ${(segAlpha * 0.42).toFixed(3)})`);
-            coreGrad.addColorStop(0.78, `rgba(192, 132, 252, ${(segAlpha * 0.15).toFixed(3)})`);
-            coreGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
-            ctx.strokeStyle = coreGrad;
-            ctx.lineWidth = 1.0;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p0.tx, p0.ty);
-            ctx.stroke();
-          }
-        }
-      }
     }
+
+    const drawPlumeShape = (p, widthMul, heightMul) => {
+      const h = p.height * heightMul;
+      const w0 = p.baseHalfW * widthMul;
+      const wMid = w0 * 0.52;
+      const midX = p.bx + p.ux * (h * 0.52) + p.tx * (p.sway * 0.45);
+      const midY = p.by + p.uy * (h * 0.52) + p.ty * (p.sway * 0.45);
+      const topX = p.bx + p.ux * h + p.tx * (p.sway * heightMul);
+      const topY = p.by + p.uy * h + p.ty * (p.sway * heightMul);
+
+      ctx.beginPath();
+      ctx.moveTo(p.bx - p.tx * w0, p.by - p.ty * w0);
+      ctx.quadraticCurveTo(midX - p.tx * wMid, midY - p.ty * wMid, topX, topY);
+      ctx.quadraticCurveTo(midX + p.tx * wMid, midY + p.ty * wMid, p.bx + p.tx * w0, p.by + p.ty * w0);
+      ctx.closePath();
+    };
+
+    // 2. Pass A: Wide soft Gaussian bloom cloud (eliminates all sharp edges, creates volumetric glow)
+    ctx.save();
+    ctx.filter = 'blur(13px)';
+    for (const p of plumes) {
+      const grad = ctx.createLinearGradient(p.bx, p.by, p.tipX, p.tipY);
+      grad.addColorStop(0, `rgba(52, 235, 132, ${(p.alpha * 0.62).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(34, 211, 188, ${(p.alpha * 0.36).toFixed(3)})`);
+      grad.addColorStop(0.82, `rgba(168, 85, 247, ${(p.alpha * 0.14).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = grad;
+      drawPlumeShape(p, 1.55, 1.18);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Pass B: Sculpted silky emerald-lime vertical aurora plumes (softly feathered)
+    ctx.save();
+    ctx.filter = 'blur(3.5px)';
+    for (const p of plumes) {
+      const grad = ctx.createLinearGradient(p.bx, p.by, p.tipX, p.tipY);
+      grad.addColorStop(0, `rgba(187, 255, 208, ${(p.alpha * 0.88).toFixed(3)})`);
+      grad.addColorStop(0.28, `rgba(74, 245, 140, ${(p.alpha * 0.72).toFixed(3)})`);
+      grad.addColorStop(0.65, `rgba(34, 211, 218, ${(p.alpha * 0.34).toFixed(3)})`);
+      grad.addColorStop(0.88, `rgba(168, 85, 247, ${(p.alpha * 0.12).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = grad;
+      drawPlumeShape(p, 0.92, 1.0);
+      ctx.fill();
+    }
+    ctx.restore();
 
     ctx.restore();
   }
