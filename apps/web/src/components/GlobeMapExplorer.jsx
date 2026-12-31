@@ -361,6 +361,8 @@ class GlobeEngine {
     this.cloudTexture = createCloudTexture(512, 256);
     this.auroraTexture = createAuroraTexture(320, 160, 'emerald');
     this.auroraTextureViolet = createAuroraTexture(320, 160, 'violet');
+    this.emblemImg = new Image();
+    this.emblemImg.src = '/inmoraiz-emblem.png';
     this.cloudDrift = 0.08;
     this.sphereSize = 0;
     this.sphereCanvas = document.createElement('canvas');
@@ -1879,6 +1881,8 @@ class GlobeEngine {
     const cycleSec = 36;
     const activeSec = 24;
     const elapsed = (now - this.moonEpoch) * 0.001 + 2.0;
+    const orbitIndex = Math.floor(elapsed / cycleSec);
+    const isSatellite = ((orbitIndex % 2) + 2) % 2 === 1;
     const phaseTime = ((elapsed % cycleSec) + cycleSec) % cycleSec;
     if (phaseTime >= activeSec) return;
 
@@ -1901,10 +1905,18 @@ class GlobeEngine {
     const py0 = orbitZ * ry;
     const mx = g.cx + px0 * Math.cos(tilt) - py0 * Math.sin(tilt);
     const my = g.cy + px0 * Math.sin(tilt) + py0 * Math.cos(tilt);
-    const moonR = clamp(g.R * 0.068 * (0.76 + 0.36 * ((orbitZ + 1) * 0.5)), 8, 18);
+    const depthScale = 0.76 + 0.36 * ((orbitZ + 1) * 0.5);
+    const moonR = clamp(g.R * 0.068 * depthScale, 8, 18);
 
     const targetCtx = orbitZ > 0 ? this.octx : starsCtx;
     if (!targetCtx) return;
+
+    if (isSatellite) {
+      const satR = clamp(g.R * 0.074 * depthScale, 9, 20);
+      const satTilt = -0.22 + orbitZ * 0.14;
+      this.drawInmoraizSatellite(targetCtx, d, mx, my, satR, alpha, satTilt, now);
+      return;
+    }
 
     targetCtx.save();
     targetCtx.setTransform(d, 0, 0, d, 0, 0);
@@ -1934,6 +1946,123 @@ class GlobeEngine {
     targetCtx.drawImage(sprite, mx - moonR, my - moonR, moonR * 2, moonR * 2);
 
     targetCtx.restore();
+  }
+
+  /** Renders a sleek aerospace Inmoraiz satellite alternating every other orbit with the Moon */
+  drawInmoraizSatellite(ctx, dpr, mx, my, r, alpha, tiltAngle, now) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(mx, my);
+
+    // Soft orbital telemetry halo
+    const halo = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 2.8);
+    halo.addColorStop(0, `rgba(127, 206, 29, ${(0.24 * alpha).toFixed(3)})`);
+    halo.addColorStop(0.5, `rgba(56, 189, 248, ${(0.12 * alpha).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.8, 0, TAU);
+    ctx.fill();
+
+    ctx.rotate(tiltAngle);
+    ctx.globalAlpha = alpha;
+
+    // Titanium connecting booms for left & right solar arrays
+    const panelGap = r * 1.12;
+    const panelW = r * 1.38;
+    const panelH = r * 0.78;
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = Math.max(1.2, r * 0.11);
+    ctx.beginPath();
+    ctx.moveTo(-panelGap - panelW * 0.15, 0);
+    ctx.lineTo(panelGap + panelW * 0.15, 0);
+    ctx.stroke();
+
+    // Left & Right sapphire-blue photovoltaic solar wings
+    for (const side of [-1, 1]) {
+      const px = side > 0 ? panelGap : -panelGap - panelW;
+      const py = -panelH * 0.5;
+      const wingGrad = ctx.createLinearGradient(px, py, px + panelW, py + panelH);
+      wingGrad.addColorStop(0, '#0a2b5c');
+      wingGrad.addColorStop(0.5, '#13529c');
+      wingGrad.addColorStop(1, '#082044');
+      ctx.fillStyle = wingGrad;
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+      ctx.lineWidth = Math.max(0.8, r * 0.06);
+      ctx.beginPath();
+      ctx.rect(px, py, panelW, panelH);
+      ctx.fill();
+      ctx.stroke();
+
+      // Fine photovoltaic cell grid
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px + panelW, 0);
+      for (let k = 1; k <= 3; k++) {
+        const gx = px + (panelW * k) / 4;
+        ctx.moveTo(gx, py);
+        ctx.lineTo(gx, py + panelH);
+      }
+      ctx.stroke();
+    }
+
+    // Top telemetry antenna mast + pulsing Inmoraiz green beacon LED
+    const antTopY = -r * 1.48;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.92);
+    ctx.lineTo(0, antTopY);
+    ctx.stroke();
+
+    const blink = 0.45 + 0.55 * Math.sin(now * 0.007);
+    ctx.fillStyle = `rgba(74, 222, 128, ${(blink * 0.45).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(0, antTopY, r * 0.34, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#86efac';
+    ctx.beginPath();
+    ctx.arc(0, antTopY, Math.max(1.5, r * 0.13), 0, TAU);
+    ctx.fill();
+
+    // Central brushed metallic spacecraft bus
+    const busGrad = ctx.createLinearGradient(-r, -r, r, r);
+    busGrad.addColorStop(0, '#e2e8f0');
+    busGrad.addColorStop(0.55, '#64748b');
+    busGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = busGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.02, 0, TAU);
+    ctx.fill();
+
+    // Crisp circular white Inmoraiz emblem medallion
+    const shieldR = r * 0.86;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, shieldR, 0, TAU);
+    ctx.fill();
+
+    if (this.emblemImg && this.emblemImg.complete && this.emblemImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, shieldR * 0.96, 0, TAU);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.emblemImg, -shieldR, -shieldR, shieldR * 2, shieldR * 2);
+      ctx.restore();
+    }
+
+    // Subtle metallic emerald-silver bezel ring
+    ctx.strokeStyle = 'rgba(127, 206, 29, 0.78)';
+    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath();
+    ctx.arc(0, 0, shieldR, 0, TAU);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   /** Builds a cached procedural 3D-lit lunar sphere sprite (Lommel-Seeliger + basalt maria + craters) */
