@@ -89,41 +89,98 @@ function getPropertyImage(property) {
 }
 
 /**
- * Loads Esri World Imagery zoom=2 tiles (4x4 = 16 tiles) into an offscreen
- * Mercator canvas (1024x1024) for photorealistic 3D orthographic globe rendering.
+ * Progressively loads Esri World Imagery satellite tiles into an offscreen Mercator canvas:
+ * - Level Z=2 (1024x1024, 16 tiles) renders almost immediately.
+ * - Level Z=3 (2048x2048, 64 tiles) upgrades Earth sharpness 4x in the background.
  */
 function loadSatelliteEarthTexture(onReady) {
-  const Z = 2;
-  const N = 1 << Z;
-  const canvas = document.createElement('canvas');
-  canvas.width = N * 256;
-  canvas.height = N * 256;
-  const ctx = canvas.getContext('2d');
-  let loaded = 0;
-  let failed = 0;
+  const loadZoom = (Z, onDone) => {
+    const N = 1 << Z;
+    const canvas = document.createElement('canvas');
+    canvas.width = N * 256;
+    canvas.height = N * 256;
+    const ctx = canvas.getContext('2d');
+    let loaded = 0;
+    let failed = 0;
 
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        ctx.drawImage(img, x * 256, y * 256, 256, 256);
-        loaded++;
-        if (loaded + failed === N * N && loaded > 0) {
-          try {
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            onReady(imgData);
-          } catch {
-            // CORS blocked pixel readback; fallback shading remains active
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          ctx.drawImage(img, x * 256, y * 256, 256, 256);
+          loaded++;
+          if (loaded + failed === N * N && loaded > 0) {
+            try {
+              const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              onDone(imgData, Z);
+            } catch {
+              // CORS blocked pixel readback; fallback shading remains active
+            }
           }
-        }
-      };
-      img.onerror = () => {
-        failed++;
-      };
-      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`;
+        };
+        img.onerror = () => {
+          failed++;
+        };
+        img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`;
+      }
+    }
+  };
+
+  loadZoom(2, (imgData) => {
+    onReady(imgData, 2);
+    // Upgrade silently to 2048x2048 2K texture once fast base texture is visible
+    loadZoom(3, (hdData) => {
+      onReady(hdData, 3);
+    });
+  });
+}
+
+/**
+ * Generates a tileable atmospheric cloud density map (Uint8Array 0..255)
+ * using periodic multi-octave value noise + latitude trade-wind shear.
+ */
+function createCloudTexture(w = 512, h = 256) {
+  const out = new Uint8Array(w * h);
+  const hash = (ix, iy, periodX) => {
+    const wx = ((ix % periodX) + periodX) % periodX;
+    const n = Math.sin(wx * 127.1 + iy * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  };
+  const smoothNoise = (u, v, freqX, freqY) => {
+    const x = u * freqX;
+    const y = v * freqY;
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy, freqX);
+    const b = hash(ix + 1, iy, freqX);
+    const c = hash(ix, iy + 1, freqX);
+    const d = hash(ix + 1, iy + 1, freqX);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+
+  for (let py = 0; py < h; py++) {
+    const v = py / h;
+    // Slightly favor mid-latitude storm belts and ITCZ equatorial cloud band
+    const latWeight = 0.85 + 0.18 * Math.cos((v - 0.5) * Math.PI * 3.2);
+    for (let px = 0; px < w; px++) {
+      const u = px / w;
+      const warp = smoothNoise(u, v, 6, 3) * 0.08;
+      const n1 = smoothNoise((u + warp) % 1, v, 8, 4);
+      const n2 = smoothNoise((u + warp * 1.4) % 1, v, 16, 8);
+      const n3 = smoothNoise(u, v, 32, 16);
+      const n4 = smoothNoise(u, v, 64, 32);
+      const fbm = (n1 * 0.48 + n2 * 0.28 + n3 * 0.16 + n4 * 0.08) * latWeight;
+      // Threshold to wispy cloud formations leaving oceans & continents crisp
+      const density = clamp((fbm - 0.53) / 0.34, 0, 1);
+      out[py * w + px] = Math.round(density * density * 255);
     }
   }
+  return { width: w, height: h, data: out };
 }
 
 class GlobeEngine {
@@ -172,15 +229,18 @@ class GlobeEngine {
     this.destroyed = false;
     this.cleanupFns = [];
 
-    // Offscreen 3D satellite sphere buffer
+    // Offscreen 3D satellite sphere buffer (dynamically sized for HiDPI sharpness)
     this.earthTexture = null;
-    this.sphereSize = 260;
+    this.earthTextureZoom = 0;
+    this.cloudTexture = createCloudTexture(512, 256);
+    this.cloudDrift = 0.08;
+    this.sphereSize = 0;
     this.sphereCanvas = document.createElement('canvas');
-    this.sphereCanvas.width = this.sphereSize;
-    this.sphereCanvas.height = this.sphereSize;
     this.sphereCtx = this.sphereCanvas.getContext('2d');
-    this.sphereImage = this.sphereCtx.createImageData(this.sphereSize, this.sphereSize);
+    this.sphereImage = null;
+    this.sphereGeom = null;
     this.lastSphereKey = '';
+    this.ensureSphereSize(isDesktop() ? 460 : 340);
 
     this.initStarfield();
     this.cityMarker = this.makeCityMarker();
@@ -201,17 +261,106 @@ class GlobeEngine {
       this.cleanupFns.push(() => io.disconnect());
     }
 
-    loadSatelliteEarthTexture((imgData) => {
+    loadSatelliteEarthTexture((imgData, zoomLevel) => {
       if (this.destroyed) return;
-      this.earthTexture = imgData;
-      this.lastSphereKey = '';
-      this.requestRender();
+      if (zoomLevel >= this.earthTextureZoom) {
+        this.earthTexture = imgData;
+        this.earthTextureZoom = zoomLevel;
+        this.lastSphereKey = '';
+        this.requestRender();
+      }
     });
 
     if (this.idleSpin) {
       this.startIdleSpin();
     }
     this.startStarsLoop();
+  }
+
+  ensureSphereSize(targetSize) {
+    const S = clamp(Math.round(targetSize), 320, 520);
+    if (S === this.sphereSize && this.sphereGeom) return;
+    this.sphereSize = S;
+    this.sphereCanvas.width = S;
+    this.sphereCanvas.height = S;
+    this.sphereImage = this.sphereCtx.createImageData(S, S);
+
+    const half = S / 2;
+    const total = S * S;
+    const inside = new Uint8Array(total);
+    const nxSc = new Float32Array(total);
+    const nySc = new Float32Array(total);
+    const ccArr = new Float32Array(total);
+    const lightArr = new Float32Array(total);
+    const specArr = new Float32Array(total);
+    const limbArr = new Float32Array(total);
+    const twilightArr = new Float32Array(total);
+
+    // Directional solar key light (upper-left) & Blinn-Phong half vector for ocean glint
+    const lx = -0.48;
+    const ly = -0.34;
+    const lz = 0.81;
+    const hLen = Math.hypot(lx, ly, lz + 1) || 1;
+    const hx = lx / hLen;
+    const hy = ly / hLen;
+    const hz = (lz + 1) / hLen;
+
+    for (let py = 0; py < S; py++) {
+      const ny = -(py - half + 0.5) / half;
+      const ny2 = ny * ny;
+      for (let px = 0; px < S; px++) {
+        const idx = py * S + px;
+        const nx = (px - half + 0.5) / half;
+        const r2 = nx * nx + ny2;
+        if (r2 > 1) {
+          inside[idx] = 0;
+          continue;
+        }
+        inside[idx] = 1;
+        const nz = Math.sqrt(1 - r2);
+        const rho = Math.sqrt(r2);
+
+        if (rho < 1e-6) {
+          nxSc[idx] = 0;
+          nySc[idx] = 0;
+          ccArr[idx] = 1;
+        } else {
+          const c = Math.asin(rho);
+          const scOverRho = Math.sin(c) / rho;
+          nxSc[idx] = nx * scOverRho;
+          nySc[idx] = ny * scOverRho;
+          ccArr[idx] = Math.cos(c);
+        }
+
+        const ndotl = nx * lx - ny * ly + nz * lz;
+        const sun = Math.max(0, ndotl);
+        // Deep realistic night shadow + smooth terminator curve
+        lightArr[idx] = 0.16 + 0.96 * Math.pow(sun, 0.82);
+
+        // Specular glint on oceans (facing sun half-vector)
+        const ndoth = Math.max(0, nx * hx - ny * hy + nz * hz);
+        specArr[idx] = Math.pow(ndoth, 34) * 0.45;
+
+        // Atmospheric Fresnel limb scattering (stronger toward horizon edge)
+        limbArr[idx] = Math.pow(1 - nz, 2.25) * (0.45 + 0.65 * sun);
+
+        // Soft warm golden-blue twilight band right along the day/night terminator
+        const term = Math.exp(-Math.pow((ndotl - 0.04) * 5.5, 2));
+        twilightArr[idx] = term * 0.16;
+      }
+    }
+
+    this.sphereGeom = {
+      inside,
+      nxSc,
+      nySc,
+      cc: ccArr,
+      light: lightArr,
+      spec: specArr,
+      limb: limbArr,
+      twilight: twilightArr,
+    };
+    this.lastSphereKey = '';
   }
 
   startIdleSpin() {
@@ -222,6 +371,7 @@ class GlobeEngine {
       last = now;
       if (!this.anim && !this.inertia && this.pointers.size === 0) {
         this.view.lon = ((this.view.lon + dt * 0.0045 + 540) % 360) - 180;
+        this.cloudDrift = (this.cloudDrift + dt * 0.0000045) % 1;
         this.render();
       }
       this.idleRaf = requestAnimationFrame(spin);
@@ -268,6 +418,7 @@ class GlobeEngine {
     const fit = Math.min(this.W, this.H) * (isDesktop() ? 0.32 : 0.4);
     this.minZoom = Math.log2((fit * TAU) / 256);
     this.view.zoom = clamp(this.view.zoom, this.minZoom, MAP_CFG.maxZoom);
+    this.ensureSphereSize(Math.min(this.W, this.H) * (isDesktop() ? 0.78 : 0.92) * this.dpr);
     this.prevStarZoom = this.view.zoom;
     this.starWarp = 0;
     this.drawStars();
@@ -744,70 +895,127 @@ class GlobeEngine {
     this.cb.onView(this.view, this.minZoom, this);
   }
 
-  /** Projects satellite Earth Mercator texture onto the 3D orthographic sphere with directional lighting */
+  /** Projects satellite Earth texture onto HiDPI sphere with bilinear sampling, ocean glint, relief & clouds */
   renderSatelliteSphere(lam0, sp0, cp0) {
-    if (!this.earthTexture) return false;
-    const key = `${lam0.toFixed(3)}|${sp0.toFixed(3)}`;
+    if (!this.earthTexture || !this.sphereGeom) return false;
+    const cloudKey = Math.floor(this.cloudDrift * 2000);
+    const key = `${lam0.toFixed(3)}|${sp0.toFixed(3)}|${this.earthTextureZoom}|${cloudKey}`;
     if (key === this.lastSphereKey) return true;
     this.lastSphereKey = key;
 
     const S = this.sphereSize;
-    const half = S / 2;
+    const geom = this.sphereGeom;
+    const { inside, nxSc, nySc, cc: ccArr, light: lightArr, spec: specArr, limb: limbArr, twilight: twilightArr } = geom;
+
     const tex = this.earthTexture;
     const tw = tex.width;
     const th = tex.height;
+    const twMax = tw - 1.001;
+    const thMax = th - 1.001;
     const src = tex.data;
     const dst = this.sphereImage.data;
 
-    // Sunlight direction vector (upper-left illumination)
-    const lx = -0.48;
-    const ly = -0.34;
-    const lz = 0.81;
+    const clouds = this.cloudTexture;
+    const cw = clouds.width;
+    const ch = clouds.height;
+    const cData = clouds.data;
+    const cDrift = this.cloudDrift;
 
-    for (let py = 0; py < S; py++) {
-      const ny = -(py - half + 0.5) / half;
-      const ny2 = ny * ny;
-      for (let px = 0; px < S; px++) {
-        const nx = (px - half + 0.5) / half;
-        const r2 = nx * nx + ny2;
-        const outIdx = (py * S + px) * 4;
-        if (r2 > 1) {
-          dst[outIdx + 3] = 0;
-          continue;
-        }
-        const nz = Math.sqrt(1 - r2);
-        const rho = Math.sqrt(r2);
-        let lat;
-        let lon;
-        if (rho < 1e-6) {
-          lat = Math.asin(sp0);
-          lon = lam0;
-        } else {
-          const c = Math.asin(rho);
-          const sc = Math.sin(c);
-          const cc = Math.cos(c);
-          lat = Math.asin(clamp(cc * sp0 + (ny * sc * cp0) / rho, -1, 1));
-          lon = lam0 + Math.atan2(nx * sc, rho * cc * cp0 - ny * sc * sp0);
-        }
+    const inv2Pi = 1 / TAU;
+    const inv4Pi = 1 / (4 * Math.PI);
+    const total = S * S;
 
-        const mx = ((((lon / D2R + 180) / 360) % 1) + 1) % 1;
-        const sinLat = Math.sin(clamp(lat, -85.05 * D2R, 85.05 * D2R));
-        const my = clamp(0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI), 0, 0.9999);
-
-        const tx = Math.floor(mx * (tw - 1));
-        const ty = Math.floor(my * (th - 1));
-        const sIdx = (ty * tw + tx) * 4;
-
-        // Diffuse sunlight + soft ambient + subtle blue atmospheric limb scattering
-        const ndotl = Math.max(0, nx * lx - ny * ly + nz * lz);
-        const light = 0.28 + 0.85 * Math.pow(ndotl, 0.85);
-        const limb = Math.pow(1 - nz, 2.4);
-
-        dst[outIdx] = Math.min(255, src[sIdx] * light + limb * 58);
-        dst[outIdx + 1] = Math.min(255, src[sIdx + 1] * light + limb * 136);
-        dst[outIdx + 2] = Math.min(255, src[sIdx + 2] * light + limb * 235);
-        dst[outIdx + 3] = 255;
+    for (let idx = 0; idx < total; idx++) {
+      const outIdx = idx * 4;
+      if (!inside[idx]) {
+        dst[outIdx + 3] = 0;
+        continue;
       }
+
+      const nxs = nxSc[idx];
+      const nys = nySc[idx];
+      const cc = ccArr[idx];
+
+      let sinLat = cc * sp0 + nys * cp0;
+      if (sinLat > 0.9962) sinLat = 0.9962;
+      else if (sinLat < -0.9962) sinLat = -0.9962;
+
+      const lon = lam0 + Math.atan2(nxs, cc * cp0 - nys * sp0);
+
+      let mx = (lon * inv2Pi + 0.5) % 1;
+      if (mx < 0) mx += 1;
+      let my = 0.5 - Math.log((1 + sinLat) / (1 - sinLat)) * inv4Pi;
+      if (my < 0) my = 0;
+      else if (my > 0.9999) my = 0.9999;
+
+      // Bilinear texture lookup for razor-sharp coastlines & mountain relief
+      const u = mx * twMax;
+      const v = my * thMax;
+      const x0 = u | 0;
+      const y0 = v | 0;
+      const fx = u - x0;
+      const fy = v - y0;
+      const ifx = 1 - fx;
+      const ify = 1 - fy;
+
+      const i00 = (y0 * tw + x0) * 4;
+      const i10 = i00 + 4;
+      const i01 = i00 + tw * 4;
+      const i11 = i01 + 4;
+
+      const w00 = ifx * ify;
+      const w10 = fx * ify;
+      const w01 = ifx * fy;
+      const w11 = fx * fy;
+
+      let r = src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11;
+      let g = src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11;
+      let b = src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11;
+
+      // Ocean detection (for specular glint) vs Land (for subtle topographic micro-relief)
+      const oceanScore = (b - r - 6) * 0.045;
+      const oceanMask = oceanScore < 0 ? 0 : oceanScore > 1 ? 1 : oceanScore;
+      const landMask = 1 - oceanMask;
+
+      if (landMask > 0.05) {
+        const lum0 = src[i00] * 0.3 + src[i00 + 1] * 0.59 + src[i00 + 2] * 0.11;
+        const lumX = src[i10] * 0.3 + src[i10 + 1] * 0.59 + src[i10 + 2] * 0.11;
+        const lumY = src[i01] * 0.3 + src[i01 + 1] * 0.59 + src[i01 + 2] * 0.11;
+        const relief = 1 + ((lum0 - lumX) + (lum0 - lumY)) * 0.0042 * landMask;
+        r *= relief;
+        g *= relief;
+        b *= relief;
+      }
+
+      const light = lightArr[idx];
+      const spec = specArr[idx] * oceanMask;
+      const limb = limbArr[idx];
+      const twi = twilightArr[idx];
+
+      // Sample drifting cloud layer & blend softly on sunlit hemisphere
+      let cmx = mx + cDrift;
+      if (cmx >= 1) cmx -= 1;
+      const cxIdx = ((my * (ch - 1)) | 0) * cw + ((cmx * (cw - 1)) | 0);
+      const cloudAlpha = (cData[cxIdx] / 255) * 0.42 * (0.25 + 0.75 * Math.min(1, light));
+
+      let fr = r * light + twi * 220 + spec * 235 + limb * 64;
+      let fg = g * light + twi * 135 + spec * 242 + limb * 150;
+      let fb = b * light + twi * 68 + spec * 255 + limb * 250;
+
+      if (cloudAlpha > 0.01) {
+        const cloudShade = Math.min(1.05, 0.45 + light * 0.65);
+        const cr = 244 * cloudShade;
+        const cg = 248 * cloudShade;
+        const cb = 255 * cloudShade;
+        fr = fr * (1 - cloudAlpha) + cr * cloudAlpha;
+        fg = fg * (1 - cloudAlpha) + cg * cloudAlpha;
+        fb = fb * (1 - cloudAlpha) + cb * cloudAlpha;
+      }
+
+      dst[outIdx] = fr > 255 ? 255 : fr < 0 ? 0 : fr;
+      dst[outIdx + 1] = fg > 255 ? 255 : fg < 0 ? 0 : fg;
+      dst[outIdx + 2] = fb > 255 ? 255 : fb < 0 ? 0 : fb;
+      dst[outIdx + 3] = 255;
     }
     this.sphereCtx.putImageData(this.sphereImage, 0, 0);
     return true;
@@ -870,14 +1078,15 @@ class GlobeEngine {
     const z = this.view.zoom;
     const G = this.geo;
 
-    // Outer realistic atmospheric Fresnel halo
-    const atm = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.15);
-    atm.addColorStop(0, 'rgba(64, 169, 255, 0.55)');
-    atm.addColorStop(0.5, 'rgba(36, 120, 218, 0.22)');
-    atm.addColorStop(1, 'rgba(10, 45, 95, 0)');
+    // Outer realistic atmospheric Rayleigh Fresnel halo
+    const atm = ctx.createRadialGradient(cx - R * 0.14, cy - R * 0.14, R * 0.94, cx, cy, R * 1.18);
+    atm.addColorStop(0, 'rgba(96, 195, 255, 0.62)');
+    atm.addColorStop(0.38, 'rgba(38, 138, 238, 0.28)');
+    atm.addColorStop(0.75, 'rgba(14, 64, 136, 0.10)');
+    atm.addColorStop(1, 'rgba(6, 28, 68, 0)');
     ctx.fillStyle = atm;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 1.15, 0, TAU);
+    ctx.arc(cx, cy, R * 1.18, 0, TAU);
     ctx.fill();
 
     const hasSat = this.renderSatelliteSphere(lam0, sp0, cp0);
@@ -887,6 +1096,8 @@ class GlobeEngine {
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, TAU);
       ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.sphereCanvas, cx - R, cy - R, R * 2, R * 2);
 
       // Subtle country borders and bright Colombia + Tolima focus
