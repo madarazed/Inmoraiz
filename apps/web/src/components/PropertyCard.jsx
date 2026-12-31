@@ -63,7 +63,7 @@ const PropertyCard = ({ property, onLocateOnMap }) => {
       className={`property-card group h-full flex flex-col transition-all duration-300 ${
         isLight
           ? 'bg-white border-slate-200 hover:border-primary/45 hover:shadow-[0_18px_42px_-14px_rgba(7,59,112,0.2)]'
-          : 'bg-[#080c14]/78 backdrop-blur-md border-white/[0.09] hover:border-cyan-400/50 hover:shadow-[0_22px_50px_-16px_rgba(34,211,238,0.24)]'
+          : 'bg-[#080c14]/80 border-white/[0.09] hover:border-cyan-400/50 hover:shadow-[0_22px_50px_-16px_rgba(34,211,238,0.24)]'
       }`}
     >
       <div className={`relative h-56 overflow-hidden shrink-0 ${isLight ? 'bg-slate-100' : 'bg-black'}`}>

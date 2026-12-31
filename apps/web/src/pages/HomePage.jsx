@@ -178,11 +178,10 @@ const HomePage = ({ preloaderActive = false }) => {
                 type="button"
                 variant="outline"
                 size="sm"
-                className={`rounded-full gap-2 transition-all ${
-                  isLight
-                    ? 'border-[#073B70]/25 bg-white text-[#073B70] hover:bg-slate-100'
-                    : 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400 hover:text-black'
-                }`}
+                className={`rounded-full gap-2 transition-all ${isLight
+                  ? 'border-[#073B70]/25 bg-white text-[#073B70] hover:bg-slate-100'
+                  : 'border-cyan-400/30 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400 hover:text-black'
+                  }`}
                 onClick={scrollToMapAndFocus}
               >
                 <MapPin className="w-4 h-4" />
@@ -191,11 +190,10 @@ const HomePage = ({ preloaderActive = false }) => {
               <Link to="/catalog">
                 <Button
                   size="sm"
-                  className={`rounded-full gap-1.5 font-bold ${
-                    isLight
-                      ? 'bg-[#27A719] hover:bg-[#17780E] text-white'
-                      : 'bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-black'
-                  }`}
+                  className={`rounded-full gap-1.5 font-bold ${isLight
+                    ? 'bg-[#27A719] hover:bg-[#17780E] text-white'
+                    : 'bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-black'
+                    }`}
                 >
                   {t('home.viewAll')}
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -206,10 +204,10 @@ const HomePage = ({ preloaderActive = false }) => {
 
           <Reveal
             delay={0.08}
-            className={`backdrop-blur-md rounded-3xl border p-4 md:p-6 mb-8 space-y-4 ${
+            className={`rounded-3xl border p-4 md:p-6 mb-8 space-y-4 ${
               isLight
                 ? 'bg-white border-slate-200 shadow-[0_10px_30px_-14px_rgba(7,59,112,0.14)]'
-                : 'bg-[#080c14]/70 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
+                : 'bg-[#080c14]/75 border-white/10 shadow-[0_14px_40px_-14px_rgba(34,211,238,0.14)]'
             }`}
           >
             <div className="flex flex-col sm:flex-row gap-3">
@@ -219,19 +217,17 @@ const HomePage = ({ preloaderActive = false }) => {
                   value={filters.q}
                   onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
                   placeholder={t('catalog.searchPlaceholder')}
-                  className={`pl-11 rounded-full h-11 ${
-                    isLight
-                      ? 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'
-                      : 'bg-black/60 border-white/10 text-white placeholder:text-white/40 focus-visible:border-cyan-400/60'
-                  }`}
+                  className={`pl-11 rounded-full h-11 ${isLight
+                    ? 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'
+                    : 'bg-black/60 border-white/10 text-white placeholder:text-white/40 focus-visible:border-cyan-400/60'
+                    }`}
                 />
               </div>
               <div className="flex gap-2">
                 <Select value={filters.op} onValueChange={(v) => setFilters((f) => ({ ...f, op: v }))}>
                   <SelectTrigger
-                    className={`rounded-full h-11 w-[140px] ${
-                      isLight ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-black/60 border-white/10 text-white'
-                    }`}
+                    className={`rounded-full h-11 w-[140px] ${isLight ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-black/60 border-white/10 text-white'
+                      }`}
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -244,15 +240,14 @@ const HomePage = ({ preloaderActive = false }) => {
                 <Button
                   type="button"
                   variant={showFilters || activeFilterCount > 0 ? 'secondary' : 'outline'}
-                  className={`rounded-full h-11 gap-2 ${
-                    showFilters || activeFilterCount > 0
-                      ? isLight
-                        ? 'bg-[#0878CE] text-white hover:bg-[#0878CE]/90 font-bold'
-                        : 'bg-cyan-400 text-black hover:bg-cyan-300 font-bold'
-                      : isLight
+                  className={`rounded-full h-11 gap-2 ${showFilters || activeFilterCount > 0
+                    ? isLight
+                      ? 'bg-[#0878CE] text-white hover:bg-[#0878CE]/90 font-bold'
+                      : 'bg-cyan-400 text-black hover:bg-cyan-300 font-bold'
+                    : isLight
                       ? 'border-slate-200 bg-slate-50 text-slate-800 hover:border-[#073B70]/40'
                       : 'border-white/15 bg-black/60 text-white hover:border-cyan-400/45'
-                  }`}
+                    }`}
                   onClick={() => setShowFilters((s) => !s)}
                 >
                   <SlidersHorizontal className="w-4 h-4" />
@@ -283,15 +278,14 @@ const HomePage = ({ preloaderActive = false }) => {
                       setFilters((f) => ({ ...f, op: f.op === pill.val ? 'all' : pill.val }));
                     }
                   }}
-                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all active:scale-95 ${
-                    pill.active
-                      ? isLight
-                        ? 'bg-[#073B70] text-white border-[#073B70] shadow-sm'
-                        : 'bg-cyan-400 text-black border-cyan-300 shadow-[0_0_16px_-2px_rgba(34,211,238,0.45)]'
-                      : isLight
+                  className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all active:scale-95 ${pill.active
+                    ? isLight
+                      ? 'bg-[#073B70] text-white border-[#073B70] shadow-sm'
+                      : 'bg-cyan-400 text-black border-cyan-300 shadow-[0_0_16px_-2px_rgba(34,211,238,0.45)]'
+                    : isLight
                       ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#073B70]/40 hover:text-[#073B70]'
                       : 'bg-white/[0.04] text-white/75 border-white/10 hover:border-cyan-400/45 hover:text-cyan-200'
-                  }`}
+                    }`}
                 >
                   {pill.label}
                 </button>
@@ -306,15 +300,14 @@ const HomePage = ({ preloaderActive = false }) => {
                     key={typeKey}
                     type="button"
                     onClick={() => setFilters((f) => ({ ...f, type: active ? 'all' : typeKey }))}
-                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all active:scale-95 ${
-                      active
-                        ? isLight
-                          ? 'bg-[#27A719] text-white border-[#27A719] shadow-sm'
-                          : 'bg-amber-400 text-black border-amber-300 shadow-[0_0_16px_-2px_rgba(251,191,36,0.45)]'
-                        : isLight
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all active:scale-95 ${active
+                      ? isLight
+                        ? 'bg-[#27A719] text-white border-[#27A719] shadow-sm'
+                        : 'bg-amber-400 text-black border-amber-300 shadow-[0_0_16px_-2px_rgba(251,191,36,0.45)]'
+                      : isLight
                         ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#27A719]/50 hover:text-[#073B70]'
                         : 'bg-white/[0.04] text-white/75 border-white/10 hover:border-amber-400/45 hover:text-amber-200'
-                    }`}
+                      }`}
                   >
                     {t(`type.${typeKey}`)}
                   </button>
@@ -330,15 +323,14 @@ const HomePage = ({ preloaderActive = false }) => {
                     key={countryCode}
                     type="button"
                     onClick={() => setFilters((f) => ({ ...f, country: active ? 'all' : countryCode }))}
-                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all active:scale-95 ${
-                      active
-                        ? isLight
-                          ? 'bg-[#0878CE] text-white border-[#0878CE] shadow-sm'
-                          : 'bg-cyan-400 text-black border-cyan-300 shadow-sm'
-                        : isLight
+                    className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all active:scale-95 ${active
+                      ? isLight
+                        ? 'bg-[#0878CE] text-white border-[#0878CE] shadow-sm'
+                        : 'bg-cyan-400 text-black border-cyan-300 shadow-sm'
+                      : isLight
                         ? 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0878CE]/50 hover:text-[#073B70]'
                         : 'bg-white/[0.04] text-white/75 border-white/10 hover:border-cyan-400/45 hover:text-cyan-200'
-                    }`}
+                      }`}
                   >
                     {t(`country.${countryCode}`)}
                   </button>
@@ -468,11 +460,10 @@ const HomePage = ({ preloaderActive = false }) => {
                       <Button
                         size="lg"
                         variant="outline"
-                        className={`rounded-full gap-2 px-7 font-bold ${
-                          isLight
-                            ? 'border-[#073B70]/25 bg-white text-[#073B70] hover:bg-[#073B70] hover:text-white'
-                            : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400 hover:text-black'
-                        }`}
+                        className={`rounded-full gap-2 px-7 font-bold ${isLight
+                          ? 'border-[#073B70]/25 bg-white text-[#073B70] hover:bg-[#073B70] hover:text-white'
+                          : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400 hover:text-black'
+                          }`}
                       >
                         {t('home.viewMoreCatalog', { count: filteredProperties.length })}
                         <ArrowRight className="w-4 h-4" />
@@ -484,8 +475,8 @@ const HomePage = ({ preloaderActive = false }) => {
             </>
           ) : (
             <Reveal
-              className={`text-center py-14 rounded-3xl border border-dashed backdrop-blur-md ${
-                isLight ? 'bg-white border-slate-300' : 'bg-[#080c14]/70 border-white/15'
+              className={`text-center py-14 rounded-3xl border border-dashed ${
+                isLight ? 'bg-white border-slate-300' : 'bg-[#080c14]/75 border-white/15'
               }`}
             >
               <Home className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-60" />
@@ -517,19 +508,18 @@ const HomePage = ({ preloaderActive = false }) => {
         {/* Featured Properties — Editorial Asymmetric Showcase */}
         {leadFeatured && (
           <section
-            className={`border-y py-16 md:py-20 ${
-              isLight ? 'bg-white border-slate-200' : 'bg-[#03050a]/45 backdrop-blur-[2px] border-white/10'
+            className={`py-16 md:py-20 ${
+              isLight ? 'bg-white border-y border-slate-200' : 'bg-gradient-to-b from-transparent via-[#040a16]/40 to-transparent'
             }`}
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                 <div>
                   <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-3 border ${
-                      isLight
-                        ? 'bg-emerald-50 border-emerald-200 text-brand-green-ink'
-                        : 'bg-amber-400/15 border-amber-400/30 text-amber-300'
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider mb-3 border ${isLight
+                      ? 'bg-emerald-50 border-emerald-200 text-brand-green-ink'
+                      : 'bg-amber-400/15 border-amber-400/30 text-amber-300'
+                      }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {t('home.featuredTopPick')}
@@ -542,11 +532,10 @@ const HomePage = ({ preloaderActive = false }) => {
                 <Link to="/catalog" className="shrink-0">
                   <Button
                     variant="ghost"
-                    className={`rounded-full font-bold gap-1.5 ${
-                      isLight
-                        ? 'text-brand-blue hover:bg-sky-50'
-                        : 'text-cyan-300 hover:text-cyan-200 hover:bg-cyan-400/10'
-                    }`}
+                    className={`rounded-full font-bold gap-1.5 ${isLight
+                      ? 'text-brand-blue hover:bg-sky-50'
+                      : 'text-cyan-300 hover:text-cyan-200 hover:bg-cyan-400/10'
+                      }`}
                   >
                     {t('home.viewAll')}
                     <ArrowRight className="w-4 h-4" />
@@ -558,13 +547,11 @@ const HomePage = ({ preloaderActive = false }) => {
                 {/* Lead Spotlight Card */}
                 <Reveal
                   delay={0.08}
-                  className={`${
-                    secondaryFeatured.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
-                  } group relative rounded-3xl overflow-hidden border shadow-xl transition-all duration-300 flex flex-col ${
-                    isLight
+                  className={`${secondaryFeatured.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
+                    } group relative rounded-3xl overflow-hidden border shadow-xl transition-all duration-300 flex flex-col ${isLight
                       ? 'border-slate-200 bg-white hover:border-primary/45'
-                      : 'border-white/10 bg-[#080c14]/75 backdrop-blur-md hover:border-cyan-400/45 hover:shadow-[0_24px_60px_-20px_rgba(34,211,238,0.22)]'
-                  }`}
+                      : 'border-white/10 bg-[#080c14]/78 hover:border-cyan-400/45 hover:shadow-[0_24px_60px_-20px_rgba(34,211,238,0.22)]'
+                    }`}
                 >
                   <div className="relative flex-1 min-h-[300px] lg:min-h-[380px] overflow-hidden bg-black">
                     <img
@@ -584,9 +571,8 @@ const HomePage = ({ preloaderActive = false }) => {
                       </span>
                       {leadFeatured.listing_type && (
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-bold shadow ${
-                            leadFeatured.listing_type === 'arriendo' ? 'bg-amber-400 text-black' : 'bg-cyan-400 text-black'
-                          }`}
+                          className={`px-3 py-1 rounded-full text-xs font-bold shadow ${leadFeatured.listing_type === 'arriendo' ? 'bg-amber-400 text-black' : 'bg-cyan-400 text-black'
+                            }`}
                         >
                           {leadFeatured.listing_type === 'arriendo' ? t('detail.rent') : t('detail.sale')}
                         </span>
@@ -660,7 +646,7 @@ const HomePage = ({ preloaderActive = false }) => {
                           className={`group rounded-2xl border overflow-hidden shadow-md transition-all duration-300 flex flex-col sm:flex-row h-full ${
                             isLight
                               ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/45'
-                              : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
+                              : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.2)] hover:border-cyan-400/45'
                           }`}
                         >
                           <div className={`relative sm:w-44 h-44 sm:h-auto shrink-0 overflow-hidden ${isLight ? 'bg-slate-100' : 'bg-black'}`}>
@@ -675,15 +661,14 @@ const HomePage = ({ preloaderActive = false }) => {
                             />
                             {prop.listing_type && (
                               <span
-                                className={`absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow ${
-                                  isLight
-                                    ? prop.listing_type === 'arriendo'
-                                      ? 'bg-brand-blue text-white'
-                                      : 'bg-primary text-white'
-                                    : prop.listing_type === 'arriendo'
+                                className={`absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow ${isLight
+                                  ? prop.listing_type === 'arriendo'
+                                    ? 'bg-brand-blue text-white'
+                                    : 'bg-primary text-white'
+                                  : prop.listing_type === 'arriendo'
                                     ? 'bg-amber-400 text-black'
                                     : 'bg-cyan-400 text-black'
-                                }`}
+                                  }`}
                               >
                                 {prop.listing_type === 'arriendo' ? t('detail.rent') : t('detail.sale')}
                               </span>
@@ -699,11 +684,10 @@ const HomePage = ({ preloaderActive = false }) => {
                               )}
                             </p>
                             <h3
-                              className={`font-display text-lg font-bold truncate mt-1 transition-colors ${
-                                isLight
-                                  ? 'text-foreground group-hover:text-[#073B70]'
-                                  : 'text-white/95 group-hover:text-cyan-300'
-                              }`}
+                              className={`font-display text-lg font-bold truncate mt-1 transition-colors ${isLight
+                                ? 'text-foreground group-hover:text-[#073B70]'
+                                : 'text-white/95 group-hover:text-cyan-300'
+                                }`}
                             >
                               {prop.title}
                             </h3>
@@ -730,9 +714,8 @@ const HomePage = ({ preloaderActive = false }) => {
                                   e.stopPropagation();
                                   locatePropertyOnMap(prop);
                                 }}
-                                className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${
-                                  isLight ? 'text-brand-blue' : 'text-cyan-300'
-                                }`}
+                                className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${isLight ? 'text-brand-blue' : 'text-cyan-300'
+                                  }`}
                               >
                                 <Crosshair className="w-3.5 h-3.5" />
                                 {t('common.locateOnMap')}
@@ -774,9 +757,8 @@ const HomePage = ({ preloaderActive = false }) => {
           </Reveal>
           <ol className="relative grid grid-cols-1 md:grid-cols-3 gap-6">
             <div
-              className={`hidden md:block absolute top-11 left-[16%] right-[16%] h-0.5 border-t-2 border-dashed pointer-events-none ${
-                isLight ? 'border-brand-blue/25' : 'border-cyan-400/25'
-              }`}
+              className={`hidden md:block absolute top-11 left-[16%] right-[16%] h-0.5 border-t-2 border-dashed pointer-events-none ${isLight ? 'border-brand-blue/25' : 'border-cyan-400/25'
+                }`}
               aria-hidden="true"
             />
             {[
@@ -789,16 +771,15 @@ const HomePage = ({ preloaderActive = false }) => {
                   className={`relative h-full rounded-3xl border p-7 shadow-sm hover:-translate-y-1 transition-all duration-300 flex flex-col ${
                     isLight
                       ? 'bg-white border-slate-200 hover:shadow-lg hover:border-primary/40'
-                      : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
+                      : 'bg-[#080c14]/78 border-white/10 hover:border-cyan-400/40 hover:shadow-[0_18px_40px_-14px_rgba(34,211,238,0.18)]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-5">
                     <span
-                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shadow-md relative z-10 ${
-                        isLight
-                          ? 'bg-[#073B70] border-[#073B70] text-brand-lime'
-                          : 'bg-gradient-to-br from-cyan-500/20 to-amber-400/15 border-cyan-400/30 text-cyan-300'
-                      }`}
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shadow-md relative z-10 ${isLight
+                        ? 'bg-[#073B70] border-[#073B70] text-brand-lime'
+                        : 'bg-gradient-to-br from-cyan-500/20 to-amber-400/15 border-cyan-400/30 text-cyan-300'
+                        }`}
                     >
                       <step.icon className="w-6 h-6" />
                     </span>
@@ -811,11 +792,10 @@ const HomePage = ({ preloaderActive = false }) => {
                   </h3>
                   <p className="text-muted-foreground text-sm leading-relaxed flex-grow">{step.text}</p>
                   <span
-                    className={`mt-5 inline-flex self-start px-3 py-1 rounded-full border text-xs font-bold ${
-                      isLight
-                        ? 'bg-emerald-50 border-emerald-200 text-brand-green-ink'
-                        : 'bg-amber-400/10 border-amber-400/25 text-amber-300'
-                    }`}
+                    className={`mt-5 inline-flex self-start px-3 py-1 rounded-full border text-xs font-bold ${isLight
+                      ? 'bg-emerald-50 border-emerald-200 text-brand-green-ink'
+                      : 'bg-amber-400/10 border-amber-400/25 text-amber-300'
+                      }`}
                   >
                     {step.scale}
                   </span>
@@ -846,15 +826,14 @@ const HomePage = ({ preloaderActive = false }) => {
                     className={`h-full rounded-2xl border p-6 flex gap-4 shadow-sm transition-all duration-200 ${
                       isLight
                         ? 'bg-white border-slate-200 hover:shadow-md hover:border-primary/40'
-                        : 'bg-[#080c14]/75 backdrop-blur-md border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
+                        : 'bg-[#080c14]/78 border-white/10 hover:shadow-[0_14px_34px_-12px_rgba(34,211,238,0.16)] hover:border-cyan-400/40'
                     }`}
                   >
                     <span
-                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
-                        isLight
-                          ? 'bg-emerald-50 border-emerald-200 text-primary'
-                          : 'bg-cyan-400/10 border-cyan-400/25 text-cyan-300'
-                      }`}
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${isLight
+                        ? 'bg-emerald-50 border-emerald-200 text-primary'
+                        : 'bg-cyan-400/10 border-cyan-400/25 text-cyan-300'
+                        }`}
                     >
                       <item.icon className="w-5 h-5" />
                     </span>
@@ -873,10 +852,10 @@ const HomePage = ({ preloaderActive = false }) => {
 
         {/* Real Platform Counters */}
         <section
-          className={`relative overflow-hidden border-y text-white py-16 ${
+          className={`relative overflow-hidden text-white py-16 ${
             isLight
-              ? 'bg-[#04223F] border-[#04223F]'
-              : 'bg-[#04070e]/45 backdrop-blur-[2px] border-white/10'
+              ? 'bg-[#04223F] border-y border-[#04223F]'
+              : 'bg-gradient-to-b from-transparent via-[#050b16]/45 to-transparent'
           }`}
         >
           <div
@@ -891,7 +870,7 @@ const HomePage = ({ preloaderActive = false }) => {
               { icon: Languages, value: 'ES / EN / IT', label: t('home.statsLanguages') },
             ].map((stat, idx) => (
               <RevealCard key={stat.label} index={idx}>
-                <div className="h-full rounded-2xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/35 backdrop-blur-sm p-6 transition-colors">
+                <div className="h-full rounded-2xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/35 p-6 transition-colors">
                   <stat.icon className="w-8 h-8 mx-auto mb-3 text-amber-400" />
                   <div className="font-display text-3xl font-extrabold mb-1 text-white">{stat.value}</div>
                   <div className="text-sm text-white/70">{stat.label}</div>
@@ -907,7 +886,7 @@ const HomePage = ({ preloaderActive = false }) => {
             className={`relative overflow-hidden border text-white rounded-3xl p-8 md:p-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center shadow-2xl ${
               isLight
                 ? 'bg-[#04223F] border-[#04223F]'
-                : 'bg-gradient-to-br from-[#080c14]/80 via-[#050810]/75 to-black/70 backdrop-blur-md border-white/10'
+                : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-black/75 border-white/10'
             }`}
           >
             <div
@@ -932,11 +911,10 @@ const HomePage = ({ preloaderActive = false }) => {
                   <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
                     <Button
                       size="lg"
-                      className={`rounded-full font-bold px-7 shadow-lg ${
-                        isLight
-                          ? 'bg-primary hover:bg-primary/90 text-white'
-                          : 'bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black shadow-[0_10px_25px_-6px_rgba(34,211,238,0.45)]'
-                      }`}
+                      className={`rounded-full font-bold px-7 shadow-lg ${isLight
+                        ? 'bg-primary hover:bg-primary/90 text-white'
+                        : 'bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black shadow-[0_10px_25px_-6px_rgba(34,211,238,0.45)]'
+                        }`}
                     >
                       {t('home.publishCtaButton')}
                     </Button>
@@ -970,11 +948,10 @@ const HomePage = ({ preloaderActive = false }) => {
               />
               {/* Floating live pin preview card */}
               <div
-                className={`mt-4 sm:mt-0 sm:absolute sm:-bottom-4 sm:left-4 sm:right-4 backdrop-blur-md rounded-2xl p-4 shadow-2xl border flex items-center justify-between gap-4 ${
-                  isLight
-                    ? 'bg-white/95 text-[#073B70] border-white/40'
-                    : 'bg-black/85 text-white border-cyan-400/30'
-                }`}
+                className={`mt-4 sm:mt-0 sm:absolute sm:-bottom-4 sm:left-4 sm:right-4 backdrop-blur-md rounded-2xl p-4 shadow-2xl border flex items-center justify-between gap-4 ${isLight
+                  ? 'bg-white/95 text-[#073B70] border-white/40'
+                  : 'bg-black/85 text-white border-cyan-400/30'
+                  }`}
               >
                 <div className="min-w-0">
                   <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${isLight ? 'text-brand-green-ink' : 'text-cyan-300'}`}>
@@ -989,11 +966,10 @@ const HomePage = ({ preloaderActive = false }) => {
                   </p>
                 </div>
                 <div
-                  className={`shrink-0 px-3.5 py-2 rounded-full font-display font-extrabold text-sm shadow ${
-                    isLight
-                      ? 'bg-[#073B70] text-white'
-                      : 'bg-gradient-to-r from-amber-300 to-amber-400 text-black'
-                  }`}
+                  className={`shrink-0 px-3.5 py-2 rounded-full font-display font-extrabold text-sm shadow ${isLight
+                    ? 'bg-[#073B70] text-white'
+                    : 'bg-gradient-to-r from-amber-300 to-amber-400 text-black'
+                    }`}
                 >
                   $690M
                 </div>
@@ -1008,7 +984,7 @@ const HomePage = ({ preloaderActive = false }) => {
             className={`relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-8 rounded-3xl border p-8 md:p-12 shadow-xl ${
               isLight
                 ? 'bg-gradient-to-br from-white via-white to-emerald-50/80 border-slate-200'
-                : 'bg-gradient-to-br from-[#080c14]/80 via-[#050810]/75 to-cyan-950/35 backdrop-blur-md border-white/10'
+                : 'bg-gradient-to-br from-[#080c14]/82 via-[#050810]/78 to-cyan-950/35 border-white/10'
             }`}
           >
             <div className="max-w-2xl">
@@ -1022,11 +998,10 @@ const HomePage = ({ preloaderActive = false }) => {
                 <Button
                   type="button"
                   size="lg"
-                  className={`rounded-full px-7 font-bold shadow-md ${
-                    isLight
-                      ? 'bg-[#0878CE] hover:bg-[#0878CE]/90 text-white'
-                      : 'bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black shadow-[0_10px_25px_-6px_rgba(34,211,238,0.4)]'
-                  }`}
+                  className={`rounded-full px-7 font-bold shadow-md ${isLight
+                    ? 'bg-[#0878CE] hover:bg-[#0878CE]/90 text-white'
+                    : 'bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black shadow-[0_10px_25px_-6px_rgba(34,211,238,0.4)]'
+                    }`}
                   onClick={scrollToMapAndFocus}
                 >
                   {t('map.ctaExplore')}
@@ -1037,11 +1012,10 @@ const HomePage = ({ preloaderActive = false }) => {
                   <Button
                     size="lg"
                     variant="outline"
-                    className={`rounded-full px-7 font-semibold ${
-                      isLight
-                        ? 'border-[#073B70]/25 text-[#073B70] hover:bg-[#073B70] hover:text-white'
-                        : 'border-amber-400/35 text-amber-300 hover:bg-amber-400 hover:text-black'
-                    }`}
+                    className={`rounded-full px-7 font-semibold ${isLight
+                      ? 'border-[#073B70]/25 text-[#073B70] hover:bg-[#073B70] hover:text-white'
+                      : 'border-amber-400/35 text-amber-300 hover:bg-amber-400 hover:text-black'
+                      }`}
                   >
                     {t('home.publishCtaButton')}
                   </Button>

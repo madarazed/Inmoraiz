@@ -241,7 +241,7 @@ class GlobeEngine {
     this.sphereImage = null;
     this.sphereGeom = null;
     this.lastSphereKey = '';
-    this.ensureSphereSize(isDesktop() ? 460 : 340);
+    this.ensureSphereSize(isDesktop() ? 400 : 320);
 
     this.initStarfield();
     this.cityMarker = this.makeCityMarker();
@@ -279,7 +279,7 @@ class GlobeEngine {
   }
 
   ensureSphereSize(targetSize) {
-    const S = clamp(Math.round(targetSize), 320, 520);
+    const S = clamp(Math.round(targetSize), 300, 440);
     if (S === this.sphereSize && this.sphereGeom) return;
     this.sphereSize = S;
     this.sphereCanvas.width = S;
@@ -419,7 +419,7 @@ class GlobeEngine {
     const fit = Math.min(this.W, this.H) * (isDesktop() ? 0.32 : 0.4);
     this.minZoom = Math.log2((fit * TAU) / 256);
     this.view.zoom = clamp(this.view.zoom, this.minZoom, MAP_CFG.maxZoom);
-    this.ensureSphereSize(Math.min(this.W, this.H) * (isDesktop() ? 0.78 : 0.92) * this.dpr);
+    this.ensureSphereSize(Math.min(this.W, this.H) * (isDesktop() ? 0.62 : 0.8) * this.dpr);
     this.prevStarZoom = this.view.zoom;
     this.starWarp = 0;
     this.drawStars();
@@ -1518,13 +1518,14 @@ class GlobeEngine {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
 
-    // Subtle cosmic nebula glow anchored behind the globe
+    // Subtle cosmic nebula glow anchored tightly behind the Earth (never clips against hero bottom)
     const gcx = this.cx();
     const gcy = this.cy();
-    const nebRadius = Math.max(this.W, this.H) * 0.55;
+    const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
+    const nebRadius = isLightMode ? Math.max(this.W, this.H) * 0.55 : Math.min(this.W, this.H) * 0.44;
     const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
-    neb.addColorStop(0, 'rgba(8, 120, 206, 0.16)');
-    neb.addColorStop(0.45, 'rgba(18, 72, 138, 0.08)');
+    neb.addColorStop(0, isLightMode ? 'rgba(8, 120, 206, 0.16)' : 'rgba(8, 120, 206, 0.14)');
+    neb.addColorStop(0.5, isLightMode ? 'rgba(18, 72, 138, 0.08)' : 'rgba(18, 72, 138, 0.05)');
     neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
     ctx.fillStyle = neb;
     ctx.fillRect(0, 0, this.W, this.H);
@@ -1533,9 +1534,6 @@ class GlobeEngine {
     const dz = this.anim ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
     this.prevStarZoom = this.view.zoom;
     this.starWarp = clamp(this.starWarp * 0.82 + dz * 14, 0, 1);
-
-    // In dark mode, global SpaceBackdrop already draws the animated starfield and shooting stars across the whole page.
-    const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
 
     const tSec = now * 0.001;
     const desktopMode = isDesktop();

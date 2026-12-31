@@ -5,7 +5,7 @@
 
 .ir-globe-hero {
   position: relative;
-  background: radial-gradient(85% 75% at 62% 38%, rgba(6, 182, 212, 0.11) 0%, transparent 65%);
+  background: transparent;
   color: #fff;
   overflow: hidden;
 }
@@ -119,7 +119,7 @@
   position: relative;
   height: clamp(460px, 70svh, 700px);
   overflow: hidden;
-  background: radial-gradient(90% 80% at 50% 42%, rgba(6, 182, 212, 0.09) 0%, transparent 72%);
+  background: transparent;
   border-radius: 26px 26px 0 0;
   isolation: isolate;
   user-select: none;
@@ -137,6 +137,8 @@
   height: 100%;
   pointer-events: none;
   transition: opacity 0.4s;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
 }
 
 .ir-stage.is-flat .ir-stage__stars {
@@ -1100,13 +1102,14 @@
     pointer-events: none;
     opacity: 0.9;
     transition: opacity 0.45s;
-    background: linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0.94) 0%,
-      rgba(3, 7, 18, 0.78) 32%,
-      rgba(3, 7, 18, 0.28) 54%,
-      rgba(0, 0, 0, 0) 70%
+    background: radial-gradient(
+      ellipse 52% 62% at 24% 52%,
+      rgba(2, 6, 14, 0.62) 0%,
+      rgba(2, 6, 14, 0.34) 55%,
+      rgba(0, 0, 0, 0) 100%
     );
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
   }
 
   .ir-globe-hero.is-mid .ir-globe-hero__scrim {
@@ -1190,7 +1193,38 @@
   }
 }
 
-/* Light-mode HUD overrides while preserving space-globe aesthetics */
+/* Light-mode space globe & HUD overrides (restores full animated space backdrop inside Earth stage) */
+:root[data-theme="light"] .ir-stage {
+  background: radial-gradient(95% 85% at 50% 42%, rgba(6, 182, 212, 0.14) 0%, #030712 52%, #000000 100%);
+}
+
+:root[data-theme="light"] .ir-stage__stars {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+@media (min-width: 980px) {
+  :root[data-theme="light"] .ir-globe-shell {
+    background: #000000;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero {
+    background: radial-gradient(90% 80% at 60% 35%, rgba(6, 182, 212, 0.12) 0%, rgba(0, 0, 0, 0.96) 58%, #000000 100%);
+  }
+
+  :root[data-theme="light"] .ir-globe-hero__scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(3, 7, 18, 0.78) 32%,
+      rgba(3, 7, 18, 0.28) 54%,
+      rgba(0, 0, 0, 0) 70%
+    );
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 :root[data-theme="light"] .ir-stage.is-near .ir-glass {
   background: rgba(255, 255, 255, 0.94);
   color: #0B192C;

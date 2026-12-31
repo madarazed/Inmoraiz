@@ -8,19 +8,35 @@ function clamp(v, a, b) {
   return v < a ? a : v > b ? b : v;
 }
 
-function buildStars(count = 220) {
+function createStarGlowSprite() {
+  const size = 32;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.25, 'rgba(207,232,255,0.55)');
+  g.addColorStop(1, 'rgba(207,232,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return c;
+}
+
+function buildStars(count = 180) {
   let s = 17;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const tints = ['255,255,255', '255,255,255', '207,232,255', '224,244,255', '255,241,218'];
   const list = [];
   for (let i = 0; i < count; i++) {
-    const tier = i < 118 ? 0 : i < 194 ? 1 : 2;
+    const tier = i < 95 ? 0 : i < 156 ? 1 : 2;
     list.push({
       nx: rnd(),
       ny: rnd(),
       depth: tier,
       r: tier === 0 ? 0.45 + rnd() * 0.55 : tier === 1 ? 0.85 + rnd() * 0.72 : 1.35 + rnd() * 0.85,
-      baseAlpha: tier === 0 ? 0.22 + rnd() * 0.25 : tier === 1 ? 0.4 + rnd() * 0.34 : 0.66 + rnd() * 0.32,
+      baseAlpha: tier === 0 ? 0.24 + rnd() * 0.26 : tier === 1 ? 0.42 + rnd() * 0.34 : 0.68 + rnd() * 0.3,
       speed: 0.7 + rnd() * 2.0,
       phase: rnd() * TAU,
       tint: tints[Math.floor(rnd() * tints.length)],
@@ -40,9 +56,10 @@ const SpaceBackdrop = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    const stars = buildStars(220);
+    const stars = buildStars(180);
+    const glowSprite = createStarGlowSprite();
     const shootingStars = [];
-    let nextShootAt = performance.now() + 2400;
+    let nextShootAt = performance.now() + 2200;
     let rafId = 0;
     let w = 1;
     let h = 1;
@@ -77,16 +94,13 @@ const SpaceBackdrop = () => {
         const twinkle = reducedMotion
           ? 0.85
           : 0.46 + 0.54 * (0.5 + 0.5 * Math.sin(tSec * st.speed * 1.35 + st.phase));
-        const alpha = clamp(st.baseAlpha * twinkle, 0.1, 1);
+        const alpha = clamp(st.baseAlpha * twinkle, 0.12, 1);
 
         if (st.depth === 2) {
-          const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, st.r * 4.6);
-          halo.addColorStop(0, `rgba(${st.tint},${(alpha * 0.62).toFixed(3)})`);
-          halo.addColorStop(1, `rgba(${st.tint},0)`);
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(sx, sy, st.r * 4.6, 0, TAU);
-          ctx.fill();
+          const haloR = st.r * 4.8;
+          ctx.globalAlpha = alpha * 0.72;
+          ctx.drawImage(glowSprite, sx - haloR, sy - haloR, haloR * 2, haloR * 2);
+          ctx.globalAlpha = 1;
 
           if (!reducedMotion && twinkle > 0.7) {
             const glint = st.r * 3.8 * ((twinkle - 0.7) / 0.3);
@@ -109,8 +123,8 @@ const SpaceBackdrop = () => {
 
       if (!reducedMotion) {
         if (now >= nextShootAt) {
-          nextShootAt = now + 3200 + Math.random() * 3400;
-          const startX = w * (0.1 + Math.random() * 0.75);
+          nextShootAt = now + 3000 + Math.random() * 3200;
+          const startX = w * (0.12 + Math.random() * 0.75);
           const startY = h * (0.05 + Math.random() * 0.45);
           const angle = (20 + Math.random() * 24) * D2R;
           const speed = 540 + Math.random() * 220;
@@ -183,7 +197,7 @@ const SpaceBackdrop = () => {
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#000000]"
       aria-hidden="true"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(82%_68%_at_65%_22%,rgba(6,182,212,0.11),transparent_62%),radial-gradient(70%_62%_at_16%_78%,rgba(14,72,148,0.10),transparent_64%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(82%_68%_at_65%_22%,rgba(6,182,212,0.09),transparent_62%),radial-gradient(70%_62%_at_16%_78%,rgba(14,72,148,0.08),transparent_64%)]" />
       <canvas ref={canvasRef} className="w-full h-full block" />
     </div>
   );
