@@ -1878,29 +1878,29 @@ class GlobeEngine {
     const zoomFade = 1 - smooth(this.minZoom + 0.55, this.minZoom + 1.35, this.view.zoom);
     if (zoomFade <= 0.01) return;
 
-    const cycleSec = 36;
+    const cycleSec = 30;
     const activeSec = 24;
-    const elapsed = (now - this.moonEpoch) * 0.001 + 2.0;
+    const elapsed = (now - this.moonEpoch) * 0.001 + 3.5;
     const orbitIndex = Math.floor(elapsed / cycleSec);
     const isSatellite = ((orbitIndex % 2) + 2) % 2 === 1;
     const phaseTime = ((elapsed % cycleSec) + cycleSec) % cycleSec;
     if (phaseTime >= activeSec) return;
 
     const p = phaseTime / activeSec;
-    const edgeFade = smooth(0, 0.08, p) * (1 - smooth(0.92, 1, p));
+    // Start and end directly behind the center of the Earth (-PI/2 -> +3PI/2) so the planet naturally eclipses entry & exit
+    const angle = -Math.PI * 0.5 + p * TAU;
+    const orbitX = Math.cos(angle);
+    const orbitZ = Math.sin(angle); // > 0 in front of Earth, <= 0 behind Earth
+    // Fade only while completely hidden behind the Earth's center (never in empty space)
+    const edgeFade = smooth(0, 0.05, p) * (1 - smooth(0.95, 1, p));
     const alpha = zoomFade * edgeFade;
     if (alpha <= 0.01) return;
 
     const g = this.globe();
-    const orbitProgress = lerp(p, easeInOut(p), 0.35);
-    const angle = lerp(1.16 * Math.PI, -0.84 * Math.PI, orbitProgress);
-    const orbitX = Math.cos(angle);
-    const orbitZ = Math.sin(angle); // > 0 in front of Earth, <= 0 behind Earth
-
-    // Wide astronomical orbit adapted safely to desktop & mobile bounds
-    const rx = Math.min(g.R * 2.08, Math.max(g.R * 1.48, this.W * 0.42));
-    const ry = g.R * 0.56;
-    const tilt = -0.26;
+    // Tight realistic orbital ellipse hugging the Earth (stays clear of the left hero welcome copy)
+    const rx = Math.min(g.R * 1.46, Math.max(g.R * 1.28, this.W * 0.34));
+    const ry = g.R * 0.44;
+    const tilt = -0.24;
     const px0 = orbitX * rx;
     const py0 = orbitZ * ry;
     const mx = g.cx + px0 * Math.cos(tilt) - py0 * Math.sin(tilt);
