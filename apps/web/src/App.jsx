@@ -35,7 +35,7 @@ const AppShell = ({ preloaderActive }) => {
   return (
     <div
       className={`relative flex flex-col min-h-screen text-foreground transition-colors duration-300 ${
-        isLight ? 'bg-background' : 'bg-transparent'
+        isLight && !isHome ? 'bg-background' : 'bg-transparent'
       }`}
     >
       <SpaceBackdrop />

@@ -155,7 +155,7 @@ const HomePage = ({ preloaderActive = false }) => {
         <meta name="description" content={t('home.metaDesc')} />
       </Helmet>
 
-      <div className={`min-h-screen ${isLight ? 'bg-background' : 'bg-transparent'}`}>
+      <div className="min-h-screen bg-transparent">
         {/* Hero with interactive Globe -> City Map explorer */}
         <GlobeMapExplorer
           properties={filteredProperties}
@@ -164,6 +164,8 @@ const HomePage = ({ preloaderActive = false }) => {
           isPreloading={preloaderActive}
         />
 
+        {/* Page content below hero: crisp daylight surface in Light Mode, continuous outer space in Dark Mode */}
+        <div className={isLight ? 'bg-background' : 'bg-transparent'}>
         {/* Real-time Search + Quick Filter Chips + Grid synced with map */}
         <section className="section-container" id="buscar">
           <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
@@ -1024,6 +1026,7 @@ const HomePage = ({ preloaderActive = false }) => {
             </div>
           </Reveal>
         </section>
+        </div>
       </div>
     </>
   );

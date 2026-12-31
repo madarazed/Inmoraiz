@@ -1518,7 +1518,7 @@ class GlobeEngine {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
 
-    // Subtle cosmic nebula glow anchored behind the Earth in dark mode only (light mode keeps pure crisp black space without blue tint)
+    // Subtle cosmic nebula glow anchored behind the Earth in dark mode only (light mode keeps pure crisp black space)
     const gcx = this.cx();
     const gcy = this.cy();
     const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
@@ -1537,123 +1537,37 @@ class GlobeEngine {
     this.prevStarZoom = this.view.zoom;
     this.starWarp = clamp(this.starWarp * 0.82 + dz * 14, 0, 1);
 
-    const tSec = now * 0.001;
-    const desktopMode = isDesktop();
-    const lonShift = (this.view.lon / 180) * 32;
-    const latShift = (this.view.lat / 90) * 16;
-    const zoomScale = 1 + Math.max(0, this.view.zoom - this.minZoom) * 0.055;
+    // Single unified SpaceBackdrop renders the continuous stars & shooting stars in BOTH Dark and Light modes
+    // so toggling themes never switches or resets the space animation.
+    // Here we only render deep-zoom warp streaks (when flying into a region) and the orbiting 3D Moon.
+    if (this.starWarp > 0.08) {
+      const tSec = now * 0.001;
+      const lonShift = (this.view.lon / 180) * 32;
+      const latShift = (this.view.lat / 90) * 16;
+      const zoomScale = 1 + Math.max(0, this.view.zoom - this.minZoom) * 0.055;
 
-    // In light mode, render the full starfield inside the Earth stage.
-    // In dark mode, the global animated SpaceBackdrop renders the continuous full-page universe seamlessly.
-    if (isLightMode) {
       for (let i = 0; i < this.starList.length; i++) {
         const st = this.starList[i];
         const depthFactor = st.depth === 0 ? 0.35 : st.depth === 1 ? 0.78 : 1.3;
-
-        // Continuous real space drift across 3 depth layers (independent of mouse cursor)
         const driftX = -tSec * (5 + st.depth * 11);
         const driftY = tSec * (1.2 + st.depth * 2.5);
 
         let sx = st.nx * this.W + driftX + lonShift * depthFactor;
         let sy = st.ny * this.H + driftY - latShift * depthFactor;
-
         sx = gcx + (sx - gcx) * zoomScale;
         sy = gcy + (sy - gcy) * zoomScale;
-
         sx = ((sx % this.W) + this.W) % this.W;
         sy = ((sy % this.H) + this.H) % this.H;
 
-        const textCalm = desktopMode && sx < this.W * 0.43 ? 0.58 : 1;
-        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * st.speed * 1.35 + st.phase));
-        const alpha = clamp(st.baseAlpha * twinkle * textCalm, 0.1, 1);
-
-        if (this.starWarp > 0.08) {
-          const dx = sx - gcx;
-          const dy = sy - gcy;
-          const dist = Math.hypot(dx, dy) || 1;
-          const streakLen = (5 + st.depth * 8) * this.starWarp;
-          ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.85).toFixed(3)})`;
-          ctx.lineWidth = st.r * 1.1;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + (dx / dist) * streakLen, sy + (dy / dist) * streakLen);
-          ctx.stroke();
-          continue;
-        }
-
-        if (st.depth === 2) {
-          const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, st.r * 4.8);
-          halo.addColorStop(0, `rgba(${st.tint},${(alpha * 0.65).toFixed(3)})`);
-          halo.addColorStop(1, `rgba(${st.tint},0)`);
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(sx, sy, st.r * 4.8, 0, TAU);
-          ctx.fill();
-
-          if (twinkle > 0.68 && textCalm > 0.8) {
-            const glint = st.r * 4.0 * ((twinkle - 0.68) / 0.32);
-            ctx.strokeStyle = `rgba(${st.tint},${(alpha * 0.75).toFixed(3)})`;
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.moveTo(sx - glint, sy);
-            ctx.lineTo(sx + glint, sy);
-            ctx.moveTo(sx, sy - glint);
-            ctx.lineTo(sx, sy + glint);
-            ctx.stroke();
-          }
-        }
-
-        ctx.fillStyle = `rgba(${st.tint},${alpha.toFixed(3)})`;
+        const dx = sx - gcx;
+        const dy = sy - gcy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const streakLen = (5 + st.depth * 8) * this.starWarp;
+        ctx.strokeStyle = `rgba(${st.tint},${(st.baseAlpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = st.r * 1.1;
         ctx.beginPath();
-        ctx.arc(sx, sy, st.r, 0, TAU);
-        ctx.fill();
-      }
-    }
-
-    // Periodic shooting stars biased to upper/right sky in light mode (dark mode uses global SpaceBackdrop)
-    if (isLightMode && this.starsVisible && !this.flat) {
-      if (now >= this.nextShootAt) {
-        this.nextShootAt = now + 2600 + Math.random() * 2800;
-        const startX = this.W * ((desktopMode ? 0.42 : 0.15) + Math.random() * 0.5);
-        const startY = this.H * (0.06 + Math.random() * 0.34);
-        const angle = (22 + Math.random() * 20) * D2R;
-        const speed = 560 + Math.random() * 240;
-        this.shootingStars.push({
-          x: startX,
-          y: startY,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          born: now,
-          life: 720,
-          len: 85 + Math.random() * 45,
-        });
-      }
-
-      for (let i = this.shootingStars.length - 1; i >= 0; i--) {
-        const sh = this.shootingStars[i];
-        const age = now - sh.born;
-        if (age >= sh.life) {
-          this.shootingStars.splice(i, 1);
-          continue;
-        }
-        const prog = age / sh.life;
-        const fade = prog < 0.2 ? prog / 0.2 : 1 - (prog - 0.2) / 0.8;
-        const px = sh.x + sh.vx * (age * 0.001);
-        const py = sh.y + sh.vy * (age * 0.001);
-        const mag = Math.hypot(sh.vx, sh.vy) || 1;
-        const tx = px - (sh.vx / mag) * sh.len;
-        const ty = py - (sh.vy / mag) * sh.len;
-
-        const grad = ctx.createLinearGradient(tx, ty, px, py);
-        grad.addColorStop(0, 'rgba(127, 206, 29, 0)');
-        grad.addColorStop(0.5, `rgba(180, 228, 255, ${(fade * 0.5).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(255, 255, 255, ${(fade * 0.98).toFixed(3)})`);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.9;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(px, py);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (dx / dist) * streakLen, sy + (dy / dist) * streakLen);
         ctx.stroke();
       }
     }

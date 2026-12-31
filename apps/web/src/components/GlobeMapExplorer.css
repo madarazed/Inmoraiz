@@ -1,11 +1,11 @@
 /* Scoped styles for Inmoraiz interactive 3D Earth Globe -> Street/Satellite Map explorer */
 .ir-globe-shell {
-  background: #000000;
+  background: transparent;
 }
 
 .ir-globe-hero {
   position: relative;
-  background: #000000;
+  background: transparent;
   color: #fff;
   overflow: hidden;
 }
@@ -119,11 +119,15 @@
   position: relative;
   height: clamp(460px, 70svh, 700px);
   overflow: hidden;
-  background: #000000;
+  background: transparent;
   border-radius: 26px 26px 0 0;
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.ir-stage.is-flat {
+  background: #030712;
 }
 
 .ir-stage__stars {
@@ -1293,12 +1297,19 @@
 /* Mobile-only Light Mode styling for the welcome block (desktop >= 980px stays untouched) */
 @media (max-width: 979px) {
   :root[data-theme="light"] .ir-globe-shell {
-    background: #F4F8FB;
+    background: transparent;
   }
 
   :root[data-theme="light"] .ir-globe-hero {
-    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 65%, #EBF2F8 100%);
+    background: transparent;
     color: #0B192C;
+  }
+
+  :root[data-theme="light"] .ir-globe-hero__copy {
+    position: relative;
+    z-index: 2;
+    max-width: none;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F4F8FB 65%, #EBF2F8 100%);
   }
 
   :root[data-theme="light"] .ir-globe-hero h1 {
@@ -1355,6 +1366,6 @@
   }
 
   :root[data-theme="light"] .ir-stage {
-    box-shadow: 0 -10px 30px -10px rgba(7, 59, 112, 0.22);
+    box-shadow: 0 -28px 0 28px #EBF2F8, 0 -10px 30px -10px rgba(7, 59, 112, 0.22);
   }
 }

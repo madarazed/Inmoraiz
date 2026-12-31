@@ -47,12 +47,23 @@ function buildStars(count = 220) {
   return list;
 }
 
+/**
+ * Single continuous deep-space canvas kept mounted across Dark and Light theme toggles
+ * so stars, twinkle, cosmic drift, and shooting stars never reset or jump when switching themes.
+ * - Dark mode: visible across the entire page with subtle breathing cosmic nebulas.
+ * - Light mode: visible seamlessly behind the Earth stage (pure black space without blue haze),
+ *   while light sections below the hero cover it naturally.
+ */
 const SpaceBackdrop = () => {
   const { isLight } = useTheme();
   const canvasRef = useRef(null);
+  const isLightRef = useRef(isLight);
 
   useEffect(() => {
-    if (isLight) return undefined;
+    isLightRef.current = isLight;
+  }, [isLight]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
@@ -63,6 +74,7 @@ const SpaceBackdrop = () => {
     const warmGlow = createStarGlowSprite(255, 240, 214);
     const shootingStars = [];
     let nextShootAt = performance.now() + 2200;
+    let nebulaWeight = isLightRef.current ? 0 : 1;
     let rafId = 0;
     let w = 1;
     let h = 1;
@@ -83,26 +95,31 @@ const SpaceBackdrop = () => {
       const tSec = now * 0.001;
       const scrollY = window.scrollY || 0;
 
-      // Subtle living deep-space nebula clouds drifting slowly across the dark-mode canvas
-      const neb1X = w * (0.68 + Math.sin(tSec * 0.07) * 0.05);
-      const neb1Y = h * (0.26 + Math.cos(tSec * 0.06) * 0.04);
-      const neb1R = Math.max(w, h) * 0.56;
-      const g1 = ctx.createRadialGradient(neb1X, neb1Y, 10, neb1X, neb1Y, neb1R);
-      g1.addColorStop(0, 'rgba(6, 182, 212, 0.095)');
-      g1.addColorStop(0.45, 'rgba(14, 72, 148, 0.055)');
-      g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, w, h);
+      // Smoothly cross-fade nebula tint on theme switch without touching star continuity
+      const targetNebula = isLightRef.current ? 0 : 1;
+      nebulaWeight += (targetNebula - nebulaWeight) * 0.08;
 
-      const neb2X = w * (0.18 + Math.cos(tSec * 0.055) * 0.05);
-      const neb2Y = h * (0.76 + Math.sin(tSec * 0.05) * 0.04);
-      const neb2R = Math.max(w, h) * 0.5;
-      const g2 = ctx.createRadialGradient(neb2X, neb2Y, 10, neb2X, neb2Y, neb2R);
-      g2.addColorStop(0, 'rgba(30, 64, 175, 0.085)');
-      g2.addColorStop(0.5, 'rgba(15, 23, 62, 0.04)');
-      g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, w, h);
+      if (nebulaWeight > 0.005) {
+        const neb1X = w * (0.68 + Math.sin(tSec * 0.07) * 0.05);
+        const neb1Y = h * (0.26 + Math.cos(tSec * 0.06) * 0.04);
+        const neb1R = Math.max(w, h) * 0.56;
+        const g1 = ctx.createRadialGradient(neb1X, neb1Y, 10, neb1X, neb1Y, neb1R);
+        g1.addColorStop(0, `rgba(6, 182, 212, ${(0.095 * nebulaWeight).toFixed(4)})`);
+        g1.addColorStop(0.45, `rgba(14, 72, 148, ${(0.055 * nebulaWeight).toFixed(4)})`);
+        g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, w, h);
+
+        const neb2X = w * (0.18 + Math.cos(tSec * 0.055) * 0.05);
+        const neb2Y = h * (0.76 + Math.sin(tSec * 0.05) * 0.04);
+        const neb2R = Math.max(w, h) * 0.5;
+        const g2 = ctx.createRadialGradient(neb2X, neb2Y, 10, neb2X, neb2Y, neb2R);
+        g2.addColorStop(0, `rgba(30, 64, 175, ${(0.085 * nebulaWeight).toFixed(4)})`);
+        g2.addColorStop(0.5, `rgba(15, 23, 62, ${(0.04 * nebulaWeight).toFixed(4)})`);
+        g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g2;
+        ctx.fillRect(0, 0, w, h);
+      }
 
       // 3-layer drifting & twinkling deep-space starfield with smooth scroll parallax
       for (let i = 0; i < stars.length; i++) {
@@ -144,7 +161,7 @@ const SpaceBackdrop = () => {
         ctx.fill();
       }
 
-      // Periodic graceful shooting stars across the dark-mode universe
+      // Periodic graceful shooting stars
       if (now >= nextShootAt) {
         nextShootAt = now + 2600 + Math.random() * 2800;
         const startX = w * (0.14 + Math.random() * 0.72);
@@ -206,9 +223,7 @@ const SpaceBackdrop = () => {
       window.removeEventListener('resize', resize);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [isLight]);
-
-  if (isLight) return null;
+  }, []);
 
   return (
     <div

@@ -13,7 +13,7 @@ const LanguageSwitcher = ({ language, setLanguage, idPrefix = 'desktop', useLigh
   <div
     className={`relative flex items-center gap-0.5 rounded-full border p-1 ${
       useLightSurface
-        ? 'bg-slate-100 border-slate-200'
+        ? 'bg-white/92 backdrop-blur-md border-slate-200/90 shadow-md'
         : 'bg-black/55 backdrop-blur-md border-white/15 shadow-md'
     } ${className}`}
     role="group"
@@ -27,26 +27,24 @@ const LanguageSwitcher = ({ language, setLanguage, idPrefix = 'desktop', useLigh
           key={code}
           type="button"
           onClick={() => setLanguage(code)}
-          className={`relative z-10 px-2.5 py-1 rounded-full text-xs font-bold uppercase transition-colors ${
-            active
+          className={`relative z-10 px-2.5 py-1 rounded-full text-xs font-bold uppercase transition-colors ${active
               ? useLightSurface
                 ? 'text-white'
                 : 'text-slate-950'
               : useLightSurface
-              ? 'text-slate-600 hover:text-navy'
-              : 'text-slate-300 hover:text-white'
-          }`}
+                ? 'text-slate-600 hover:text-navy'
+                : 'text-slate-300 hover:text-white'
+            }`}
           aria-pressed={active}
         >
           {active && (
             <motion.span
               layoutId={`header-lang-pill-${idPrefix}`}
               transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-              className={`absolute inset-0 rounded-full shadow-sm -z-10 ${
-                useLightSurface
+              className={`absolute inset-0 rounded-full shadow-sm -z-10 ${useLightSurface
                   ? 'bg-gradient-to-r from-[#073B70] to-[#0878CE]'
                   : 'bg-gradient-to-r from-cyan-400 to-amber-300'
-              }`}
+                }`}
             />
           )}
           {code.toUpperCase()}
@@ -68,7 +66,7 @@ const ThemeToggleButton = ({ isLight, toggleTheme, useLightSurface, t, showLabel
       showLabel ? 'px-3.5 py-1.5 text-xs font-bold' : 'w-9 h-9'
     } ${
       useLightSurface
-        ? 'bg-slate-100 border-slate-200 text-[#073B70] hover:bg-slate-200/80'
+        ? 'bg-white/92 backdrop-blur-md border-slate-200/90 text-[#073B70] hover:bg-slate-100 shadow-md'
         : 'bg-black/55 backdrop-blur-md border-white/15 text-amber-300 hover:bg-black/75 hover:border-cyan-400/45 shadow-md'
     }`}
   >
@@ -100,7 +98,6 @@ const Header = () => {
 
   const navLinks = [
     { name: t('nav.home'), path: '/' },
-    { name: t('nav.catalog'), path: '/catalog' },
     { name: t('nav.buy'), path: '/catalog?listing=venta' },
     { name: t('nav.rent'), path: '/catalog?listing=arriendo' },
     ...(isAuthenticated
@@ -128,9 +125,8 @@ const Header = () => {
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
-          scrolled ? 'pt-3 px-3 sm:px-6 pointer-events-none' : 'pt-0 px-0'
-        }`}
+        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${scrolled ? 'pt-3 px-3 sm:px-6 pointer-events-none' : 'pt-0 px-0'
+          }`}
       >
         <motion.div
           layout
@@ -138,10 +134,8 @@ const Header = () => {
           className={`mx-auto pointer-events-auto transition-colors duration-300 ${
             scrolled
               ? useLightSurface
-                ? 'max-w-5xl rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-[0_14px_38px_-12px_rgba(7,59,112,0.18)] px-4 sm:px-5'
+                ? 'max-w-5xl rounded-full bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-[0_14px_38px_-12px_rgba(7,59,112,0.18)] px-4 sm:px-5'
                 : 'max-w-5xl rounded-full bg-black/75 backdrop-blur-md border border-cyan-400/25 shadow-[0_16px_44px_-12px_rgba(34,211,238,0.28)] px-4 sm:px-5'
-              : useLightSurface
-              ? 'max-w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-sm px-4 sm:px-8'
               : 'max-w-full bg-transparent border-0 shadow-none px-4 sm:px-8'
           }`}
         >
@@ -153,8 +147,10 @@ const Header = () => {
             <Link
               to="/"
               className={`flex items-center gap-2 shrink-0 group transition-all duration-200 hover:scale-[1.03] ${
-                !scrolled && !useLightSurface
-                  ? 'px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 shadow-md'
+                !scrolled
+                  ? useLightSurface
+                    ? 'px-3 py-1 rounded-full bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-md'
+                    : 'px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 shadow-md'
                   : ''
               }`}
               aria-label="Inmoraiz"
@@ -165,10 +161,12 @@ const Header = () => {
             <nav
               className={`hidden lg:flex items-center gap-1 rounded-full p-1 transition-colors ${
                 useLightSurface
-                  ? 'bg-slate-100/90 border border-slate-200/90'
+                  ? scrolled
+                    ? 'bg-slate-100/90 border border-slate-200/90'
+                    : 'bg-white/92 border border-slate-200/90 backdrop-blur-md shadow-md'
                   : scrolled
-                  ? 'bg-white/[0.04] border border-white/10'
-                  : 'bg-black/55 border border-white/15 backdrop-blur-md shadow-md'
+                    ? 'bg-white/[0.04] border border-white/10'
+                    : 'bg-black/55 border border-white/15 backdrop-blur-md shadow-md'
               }`}
               aria-label="Principal"
             >
@@ -178,25 +176,23 @@ const Header = () => {
                   <Link
                     key={link.path}
                     to={link.path}
-                    className={`relative z-10 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${
-                      active
+                    className={`relative z-10 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${active
                         ? useLightSurface
                           ? 'text-[#073B70]'
                           : 'text-cyan-300'
                         : useLightSurface
-                        ? 'text-slate-600 hover:text-[#073B70]'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
+                          ? 'text-slate-600 hover:text-[#073B70]'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="header-nav-pill"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className={`absolute inset-0 rounded-full -z-10 ${
-                          useLightSurface
+                        className={`absolute inset-0 rounded-full -z-10 ${useLightSurface
                             ? 'bg-white border border-slate-200 shadow-sm'
                             : 'bg-cyan-400/15 border border-cyan-400/35 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
-                        }`}
+                          }`}
                       />
                     )}
                     {link.name}
@@ -222,11 +218,10 @@ const Header = () => {
                 <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
                   <Button
                     size="sm"
-                    className={`group relative overflow-hidden rounded-full font-extrabold gap-1.5 px-4 h-9 hover:brightness-110 ${
-                      useLightSurface
+                    className={`group relative overflow-hidden rounded-full font-extrabold gap-1.5 px-4 h-9 hover:brightness-110 ${useLightSurface
                         ? 'bg-[#27A719] hover:bg-[#17780E] text-white shadow-sm'
                         : 'bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 text-slate-950 shadow-[0_6px_22px_-6px_rgba(34,211,238,0.6)]'
-                    }`}
+                      }`}
                   >
                     <span
                       className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/45 to-transparent group-hover:translate-x-full transition-transform duration-700"
@@ -243,11 +238,10 @@ const Header = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      className={`rounded-full font-semibold h-9 px-4 gap-1.5 transition-all duration-200 ${
-                        useLightSurface
+                      className={`rounded-full font-semibold h-9 px-4 gap-1.5 transition-all duration-200 ${useLightSurface
                           ? 'border-slate-300 bg-white text-[#073B70] hover:bg-slate-100'
                           : 'border-white/20 bg-black/55 backdrop-blur-md text-white hover:bg-black/75 hover:border-cyan-400/50 shadow-md'
-                      }`}
+                        }`}
                     >
                       <LogIn className={`w-3.5 h-3.5 ${useLightSurface ? 'text-[#0878CE]' : 'text-cyan-300'}`} />
                       {t('nav.login')}
@@ -261,11 +255,10 @@ const Header = () => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className={`rounded-full font-semibold h-9 gap-1.5 transition-all ${
-                          useLightSurface
+                        className={`rounded-full font-semibold h-9 gap-1.5 transition-all ${useLightSurface
                             ? 'border-amber-500/40 bg-amber-50 text-amber-800 hover:bg-amber-100'
                             : 'border-amber-400/35 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
-                        }`}
+                          }`}
                       >
                         <Shield className="w-3.5 h-3.5" />
                         {t('nav.admin')}
@@ -277,11 +270,10 @@ const Header = () => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className={`rounded-full font-semibold h-9 gap-1.5 transition-all ${
-                          useLightSurface
+                        className={`rounded-full font-semibold h-9 gap-1.5 transition-all ${useLightSurface
                             ? 'border-cyan-500/40 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
                             : 'border-cyan-400/35 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
-                        }`}
+                          }`}
                       >
                         <Briefcase className="w-3.5 h-3.5" />
                         {t('nav.sellerPanel')}
@@ -292,11 +284,10 @@ const Header = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      className={`rounded-full h-9 gap-1.5 max-w-[160px] ${
-                        useLightSurface
+                      className={`rounded-full h-9 gap-1.5 max-w-[160px] ${useLightSurface
                           ? 'border-slate-300 bg-white text-[#073B70] hover:bg-slate-100'
                           : 'border-white/20 bg-white/[0.05] text-white hover:border-cyan-400/40'
-                      }`}
+                        }`}
                     >
                       <User className={`w-4 h-4 shrink-0 ${useLightSurface ? 'text-[#0878CE]' : 'text-cyan-400'}`} />
                       <span className="truncate">{currentUser?.name || currentUser?.email}</span>
@@ -308,11 +299,10 @@ const Header = () => {
                     onClick={handleLogout}
                     aria-label={t('nav.logout')}
                     title={t('nav.logout')}
-                    className={`rounded-full h-9 w-9 transition-colors ${
-                      useLightSurface
+                    className={`rounded-full h-9 w-9 transition-colors ${useLightSurface
                         ? 'text-slate-600 hover:bg-red-50 hover:text-red-600'
                         : 'text-slate-300 hover:bg-red-500/15 hover:text-red-400'
-                    }`}
+                      }`}
                   >
                     <LogOut className="w-4 h-4" />
                   </Button>
@@ -330,10 +320,10 @@ const Header = () => {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className={`p-2 rounded-xl border transition-colors ${
+                className={`p-2 rounded-full border transition-colors ${
                   useLightSurface
-                    ? 'border-slate-200 bg-slate-100 hover:bg-slate-200 text-[#073B70]'
-                    : 'border-white/15 bg-white/[0.06] hover:bg-white/15 text-white'
+                    ? 'border-slate-200/90 bg-white/92 backdrop-blur-md shadow-md hover:bg-slate-100 text-[#073B70]'
+                    : 'border-white/15 bg-black/55 backdrop-blur-md shadow-md hover:bg-white/15 text-white'
                 }`}
                 aria-expanded={mobileMenuOpen}
                 aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
@@ -351,11 +341,10 @@ const Header = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.22, ease: 'easeOut' }}
-              className={`lg:hidden mt-2 mx-auto max-w-5xl rounded-2xl border backdrop-blur-xl shadow-2xl pointer-events-auto ${
-                isLight
+              className={`lg:hidden mt-2 mx-auto max-w-5xl rounded-2xl border backdrop-blur-xl shadow-2xl pointer-events-auto ${isLight
                   ? 'border-slate-200 bg-white/95 text-[#073B70]'
                   : 'border-white/15 bg-black/95 text-white'
-              }`}
+                }`}
             >
               <nav className="px-4 py-4 space-y-1">
                 {navLinks.map((link) => (
@@ -363,15 +352,14 @@ const Header = () => {
                     key={link.path}
                     to={link.path}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`block px-4 py-3 rounded-xl text-base font-semibold transition-colors ${
-                      isActive(link.path)
+                    className={`block px-4 py-3 rounded-xl text-base font-semibold transition-colors ${isActive(link.path)
                         ? isLight
                           ? 'bg-sky-50 text-[#073B70] border border-sky-200'
                           : 'bg-cyan-500/15 text-cyan-300 border border-cyan-400/25'
                         : isLight
-                        ? 'text-slate-700 hover:bg-slate-100'
-                        : 'text-slate-200 hover:bg-white/10'
-                    }`}
+                          ? 'text-slate-700 hover:bg-slate-100'
+                          : 'text-slate-200 hover:bg-white/10'
+                      }`}
                   >
                     {link.name}
                   </Link>
@@ -402,11 +390,10 @@ const Header = () => {
                   </div>
                   <Link to="/publish" onClick={() => setMobileMenuOpen(false)} className="block">
                     <Button
-                      className={`w-full rounded-full gap-2 font-extrabold ${
-                        isLight
+                      className={`w-full rounded-full gap-2 font-extrabold ${isLight
                           ? 'bg-[#27A719] hover:bg-[#17780E] text-white'
                           : 'bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950'
-                      }`}
+                        }`}
                     >
                       <Plus className="w-4 h-4" />
                       {t('nav.publish')}
@@ -424,9 +411,8 @@ const Header = () => {
                       </Link>
                       <Link to="/signup" onClick={() => setMobileMenuOpen(false)}>
                         <Button
-                          className={`w-full rounded-full ${
-                            isLight ? 'bg-[#073B70] text-white hover:bg-[#04223F]' : 'bg-white/10 text-white hover:bg-white/20'
-                          }`}
+                          className={`w-full rounded-full ${isLight ? 'bg-[#073B70] text-white hover:bg-[#04223F]' : 'bg-white/10 text-white hover:bg-white/20'
+                            }`}
                         >
                           {t('nav.signup')}
                         </Button>
@@ -438,9 +424,8 @@ const Header = () => {
                         <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="block">
                           <Button
                             variant="outline"
-                            className={`w-full rounded-full ${
-                              isLight ? 'border-amber-500/40 text-amber-800' : 'border-amber-400/35 text-amber-300'
-                            }`}
+                            className={`w-full rounded-full ${isLight ? 'border-amber-500/40 text-amber-800' : 'border-amber-400/35 text-amber-300'
+                              }`}
                           >
                             {t('nav.admin')}
                           </Button>
@@ -450,9 +435,8 @@ const Header = () => {
                         <Link to="/seller" onClick={() => setMobileMenuOpen(false)} className="block">
                           <Button
                             variant="outline"
-                            className={`w-full rounded-full ${
-                              isLight ? 'border-cyan-500/40 text-cyan-800' : 'border-cyan-400/35 text-cyan-300'
-                            }`}
+                            className={`w-full rounded-full ${isLight ? 'border-cyan-500/40 text-cyan-800' : 'border-cyan-400/35 text-cyan-300'
+                              }`}
                           >
                             {t('nav.sellerPanel')}
                           </Button>
@@ -469,9 +453,8 @@ const Header = () => {
                       </Link>
                       <Button
                         variant="outline"
-                        className={`w-full rounded-full gap-2 ${
-                          isLight ? 'border-slate-300 text-slate-700' : 'border-white/20 text-slate-200'
-                        }`}
+                        className={`w-full rounded-full gap-2 ${isLight ? 'border-slate-300 text-slate-700' : 'border-white/20 text-slate-200'
+                          }`}
                         onClick={handleLogout}
                       >
                         <LogOut className="w-4 h-4" />
