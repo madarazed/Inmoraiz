@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, X, User, LogOut, LogIn, MessageCircle, Globe, Plus, Instagram, Shield, Sun, Moon, Briefcase } from 'lucide-react';
+import { Menu, X, User, LogOut, LogIn, Globe, Plus, Instagram, Shield, Sun, Moon, Briefcase } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon.jsx';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import { useLanguage } from '@/contexts/LanguageContext.jsx';
 import { useTheme } from '@/contexts/ThemeContext.jsx';
@@ -484,11 +485,11 @@ const Header = () => {
           href={buildWhatsAppLink(t('nav.whatsappGreeting'))}
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-[#25D366] text-white w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
+          className="bg-[#25D366] hover:bg-[#20bd5a] text-white w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
           aria-label={t('nav.whatsapp')}
           title={t('nav.whatsapp')}
         >
-          <MessageCircle className="w-5 h-5 sm:w-6 sm:h-6" />
+          <WhatsAppIcon className="w-6 h-6 sm:w-7 sm:h-7" />
         </a>
       </div>
     </>

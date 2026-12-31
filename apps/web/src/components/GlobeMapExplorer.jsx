@@ -10,13 +10,13 @@ import {
   Bed,
   Bath,
   Maximize,
-  MessageCircle,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   ArrowDown,
   ExternalLink,
 } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon.jsx';
 import { GEO_RAW, BARRIOS_IBAGUE, IBAGUE_CENTER } from '@/data/geoData.js';
 import {
   D2R,
@@ -419,7 +419,7 @@ class GlobeEngine {
     this.overlayCanvas.width = Math.round(this.W * this.dpr);
     this.overlayCanvas.height = Math.round(this.H * this.dpr);
     const fit = isDesktop()
-      ? Math.min(this.W * 0.28, this.H * 0.36)
+      ? Math.min(this.W * 0.255, this.H * 0.345)
       : Math.min(this.W * 0.41, this.H * 0.24);
     this.minZoom = Math.log2((fit * TAU) / 256);
     this.view.zoom = clamp(this.view.zoom, this.minZoom, MAP_CFG.maxZoom);
@@ -432,7 +432,7 @@ class GlobeEngine {
 
   padLeft(z = this.view.zoom) {
     if (!isDesktop()) return 0;
-    return Math.min(this.W * 0.42, 560) * (1 - smooth(6.3, 7.5, z));
+    return Math.min(this.W * 0.44, 620) * (1 - smooth(6.3, 7.5, z));
   }
   padTop(z = this.view.zoom) {
     if (!isDesktop()) {
@@ -1524,19 +1524,16 @@ class GlobeEngine {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
 
-    // Subtle cosmic nebula glow anchored behind the Earth in dark mode only (light mode keeps pure crisp black space)
+    // Subtle cosmic nebula glow anchored behind the Earth in BOTH Light & Dark modes
     const gcx = this.cx();
     const gcy = this.cy();
-    const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
-    if (!isLightMode) {
-      const nebRadius = Math.min(this.W, this.H) * 0.42;
-      const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
-      neb.addColorStop(0, 'rgba(8, 120, 206, 0.14)');
-      neb.addColorStop(0.5, 'rgba(18, 72, 138, 0.05)');
-      neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
-      ctx.fillStyle = neb;
-      ctx.fillRect(0, 0, this.W, this.H);
-    }
+    const nebRadius = Math.min(this.W, this.H) * 0.42;
+    const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
+    neb.addColorStop(0, 'rgba(8, 120, 206, 0.14)');
+    neb.addColorStop(0.5, 'rgba(18, 72, 138, 0.05)');
+    neb.addColorStop(1, 'rgba(2, 16, 36, 0)');
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, this.W, this.H);
 
     // Zoom warp intensity (only during deep user-triggered inward flight, never during initial intro settle)
     const dz = this.anim && this.view.zoom > this.minZoom + 0.55 ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
@@ -2455,7 +2452,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
           <Button
             type="button"
             size="lg"
-            className="ir-hero-btn-primary rounded-full bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-black font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(34,211,238,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
+            className="ir-hero-btn-primary rounded-full bg-gradient-to-r from-[#27A719] to-[#2fc41e] hover:from-[#229616] hover:to-[#27A719] text-white font-bold px-7 h-12 shadow-[0_10px_28px_-6px_rgba(39,167,25,0.55)] transition-all hover:-translate-y-0.5 active:scale-95"
             onClick={() => {
               setInteracted(true);
               goLevel(3);
@@ -2481,7 +2478,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
             title={t('map.ctaSearch')}
             className="ir-mobile-down-btn inline-flex lg:hidden items-center justify-center gap-1.5 h-10 px-4 rounded-full border border-white/30 bg-white/12 backdrop-blur-md text-white text-xs font-bold shadow-md active:scale-95 transition-all"
           >
-            <ChevronDown className="w-4 h-4 ir-scroll-bounce text-cyan-300" />
+            <ChevronDown className="w-4 h-4 ir-scroll-bounce text-[#7FCE1D]" />
           </button>
         </div>
         <div className="ir-hero-quick">
@@ -2508,6 +2505,15 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
           <button type="button" className="ir-hero-chip" onClick={jumpToUS}>
             {t('map.quickUS')}
           </button>
+        </div>
+        <div className="ir-hero-metrics" aria-label="Inmoraiz">
+          <span className="ir-hero-metrics__item">
+            <strong>{enrichedProps.length}+</strong> {t('map.metricProps')}
+          </span>
+          <span className="ir-hero-metrics__sep" aria-hidden="true" />
+          <span className="ir-hero-metrics__item">{t('map.metricMarkets')}</span>
+          <span className="ir-hero-metrics__sep" aria-hidden="true" />
+          <span className="ir-hero-metrics__item">{t('map.metricAdvice')}</span>
         </div>
       </div>
 
@@ -2699,7 +2705,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
             </div>
           )}
 
-          {hintText && !selectedProperty && (
+          {hintText && !selectedProperty && currentLevel > 0 && (
             <p className="ir-map-hint ir-glass ir-glass--auto">{hintText}</p>
           )}
 
@@ -2891,7 +2897,7 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
                         selectedProperty._demo ? 'w-full' : ''
                       }`}
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
+                      <WhatsAppIcon className="w-4 h-4" />
                       WhatsApp
                     </Button>
                   </a>
