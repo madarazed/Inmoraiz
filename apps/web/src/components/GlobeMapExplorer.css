@@ -1111,6 +1111,33 @@
   flex-shrink: 0;
 }
 
+@keyframes ir-scroll-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3.5px);
+  }
+}
+
+.ir-scroll-bounce {
+  animation: ir-scroll-bob 1.8s ease-in-out infinite;
+}
+
+.ir-scroll-down {
+  display: none;
+}
+
+.ir-mobile-down-btn {
+  background: rgba(15, 27, 46, 0.78);
+  border-color: rgba(34, 211, 238, 0.4);
+  box-shadow: 0 6px 18px -6px rgba(34, 211, 238, 0.45);
+}
+
+.ir-mobile-down-btn:hover {
+  background: rgba(34, 211, 238, 0.22);
+}
+
 @media (max-width: 979px) {
   .ir-globe-hero:not(.is-deep) .ir-map-hint {
     display: none;
@@ -1289,7 +1316,42 @@
   }
 
   .ir-map-hint {
-    bottom: 24px;
+    bottom: 72px;
+  }
+
+  .ir-scroll-down {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 6;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    background: rgba(12, 22, 39, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #67e8f9;
+    cursor: pointer;
+    box-shadow: 0 8px 24px -6px rgba(34, 211, 238, 0.42);
+    transition: opacity 0.35s ease, transform 0.22s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .ir-scroll-down:hover {
+    background: rgba(34, 211, 238, 0.22);
+    border-color: rgba(103, 232, 249, 0.75);
+    color: #ffffff;
+    transform: translateX(-50%) translateY(2px);
+  }
+
+  .ir-globe-hero.is-deep .ir-scroll-down,
+  .ir-stage.is-flat ~ .ir-scroll-down {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 

@@ -104,10 +104,19 @@
 
   html {
     color-scheme: dark;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   html[data-theme="light"] {
     color-scheme: light;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   body {
@@ -116,6 +125,8 @@
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 

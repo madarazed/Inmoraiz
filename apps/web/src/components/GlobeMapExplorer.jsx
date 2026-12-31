@@ -13,6 +13,8 @@ import {
   MessageCircle,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ArrowDown,
   ExternalLink,
 } from 'lucide-react';
 import { GEO_RAW, BARRIOS_IBAGUE, IBAGUE_CENTER } from '@/data/geoData.js';
@@ -2304,8 +2306,10 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
               : 'Natural Earth · Esri'
           );
           if (heroRef.current) {
-            heroRef.current.classList.toggle('is-mid', v.zoom >= 2.75);
-            heroRef.current.classList.toggle('is-deep', v.zoom >= 3.2);
+            const midThreshold = Math.max(2.75, mz + 0.7);
+            const deepThreshold = Math.max(3.2, mz + 1.2);
+            heroRef.current.classList.toggle('is-mid', v.zoom >= midThreshold);
+            heroRef.current.classList.toggle('is-deep', v.zoom >= deepThreshold);
           }
         },
       },
@@ -2424,6 +2428,10 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
   const barrioStrip = useStripScroll(showBarrios, barrioCount);
   const propStrip = useStripScroll(showStrip, enrichedProps.length);
 
+  const scrollToSearchSection = () => {
+    document.getElementById('buscar')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
     <div className="ir-globe-shell overflow-hidden">
       <motion.section
@@ -2456,16 +2464,25 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
           >
             {t('map.ctaExplore')}
           </Button>
-          <a href="#buscar">
-            <Button
-              type="button"
-              size="lg"
-              variant="outline"
-              className="ir-hero-btn-secondary rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
-            >
-              {t('map.ctaSearch')}
-            </Button>
-          </a>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            onClick={scrollToSearchSection}
+            className="ir-hero-btn-secondary hidden lg:inline-flex items-center gap-2 rounded-full border-white/35 bg-white/10 backdrop-blur-md text-white hover:bg-white/20 hover:text-white font-semibold px-6 h-12 transition-all hover:-translate-y-0.5"
+          >
+            <span>{t('map.ctaSearch')}</span>
+            <ArrowDown className="w-4 h-4 ir-scroll-bounce" />
+          </Button>
+          <button
+            type="button"
+            onClick={scrollToSearchSection}
+            aria-label={t('map.ctaSearch')}
+            title={t('map.ctaSearch')}
+            className="ir-mobile-down-btn inline-flex lg:hidden items-center justify-center gap-1.5 h-10 px-4 rounded-full border border-white/30 bg-white/12 backdrop-blur-md text-white text-xs font-bold shadow-md active:scale-95 transition-all"
+          >
+            <ChevronDown className="w-4 h-4 ir-scroll-bounce text-cyan-300" />
+          </button>
         </div>
         <div className="ir-hero-quick">
           <button
@@ -2908,6 +2925,16 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
           <div className="ir-attrib" dangerouslySetInnerHTML={{ __html: attribHtml }} />
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={scrollToSearchSection}
+        className="ir-scroll-down"
+        aria-label={t('map.ctaSearch')}
+        title={t('map.ctaSearch')}
+      >
+        <ChevronDown className="w-5 h-5 ir-scroll-bounce" />
+      </button>
       </motion.section>
     </div>
   );
