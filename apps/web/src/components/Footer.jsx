@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Facebook, Instagram, Twitter, Mail, Phone, MapPin } from 'lucide-react';
+import { Instagram, Mail, Phone, MapPin } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon.jsx';
 import { useLanguage } from '@/contexts/LanguageContext.jsx';
 import { useTheme } from '@/contexts/ThemeContext.jsx';
 import { buildWhatsAppLink, INSTAGRAM_URL } from '@/lib/paymentsConfig.js';
@@ -74,31 +75,22 @@ const Footer = () => {
             <h3 className="font-display font-bold text-white mb-4">{t('footer.followUs')}</h3>
             <div className="flex gap-3">
               <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Facebook"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
-              >
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a
                 href={INSTAGRAM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
+                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-gradient-to-tr hover:from-[#f58529] hover:via-[#dd2a7b] hover:to-[#8134af] hover:text-white transition-all duration-200"
               >
                 <Instagram className="w-5 h-5" />
               </a>
               <a
-                href="https://twitter.com"
+                href={buildWhatsAppLink(t('nav.whatsappGreeting'))}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Twitter"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
+                aria-label="WhatsApp"
+                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-[#25D366] hover:text-white transition-all duration-200"
               >
-                <Twitter className="w-5 h-5" />
+                <WhatsAppIcon className="w-5 h-5" />
               </a>
             </div>
           </div>

@@ -9,7 +9,9 @@
     "start": "concurrently --kill-others --raw \"npm run start --prefix apps/api\" \"npm run start --prefix apps/pocketbase\"",
     "lint": "concurrently --raw \"npm run lint --prefix apps/web\" \"npm run lint --prefix apps/api\"",
     "verify": "node tests/verify.mjs",
-    "seed:properties": "node apps/pocketbase/seed_properties.mjs"
+    "seed:users": "node apps/pocketbase/seed_users.mjs",
+    "seed:properties": "node apps/pocketbase/seed_properties.mjs",
+    "seed:all": "node apps/pocketbase/seed_users.mjs && node apps/pocketbase/seed_properties.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.4",

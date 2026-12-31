@@ -1,7 +1,6 @@
 import React from 'react';
 
-const ORIGINAL_LOGO_URL =
-  'https://horizons-cdn.hostinger.com/ed85bbf7-bcfa-43a0-931b-34cac40e2702/f6de6550f817eb4d5ac1428148265bdd.jpg';
+const ORIGINAL_LOGO_URL = '/inmoraiz-emblem.png';
 
 const BrandLogo = ({ variant = 'light', className = '', showWordmark = true, size = 44 }) => {
   const isDark = variant === 'dark';
