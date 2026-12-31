@@ -226,6 +226,7 @@ class GlobeEngine {
     this.nextShootAt = performance.now() + 2600;
     this.moonEpoch = performance.now();
     this.auroraEpoch = performance.now() - 2500;
+    this.magnetEpoch = performance.now() - 50000;
     this.prevStarZoom = this.view.zoom;
     this.starWarp = 0;
     this.frame = 0;
@@ -1087,6 +1088,9 @@ class GlobeEngine {
     const now = performance.now();
 
     // Outer concentric atmospheric Rayleigh Fresnel halo (perfectly centered around Earth)
+    // Intermittent Earth dipole magnetic field (once every 60s) drawn behind the planet
+    this.drawMagneticField(ctx, g, now);
+
     const atm = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.11);
     atm.addColorStop(0, 'rgba(92, 192, 255, 0.56)');
     atm.addColorStop(0.35, 'rgba(42, 146, 242, 0.25)');
@@ -1213,6 +1217,108 @@ class GlobeEngine {
     return Math.pow(Math.max(0, envelope), 0.72);
   }
 
+  getMagneticFieldActivity(now) {
+    // 60-second geomagnetic cycle: ~12s visible dipolar field, ~48s calm space
+    const cycleSec = ((now - this.magnetEpoch) / 1000) % 60;
+    if (cycleSec < 0 || cycleSec > 12) return 0;
+    const envelope = Math.sin((cycleSec / 12) * Math.PI);
+    return Math.pow(Math.max(0, envelope), 0.78);
+  }
+
+  drawMagneticField(ctx, g, now) {
+    const zoomFade = 1 - smooth(2.6, 3.5, this.view.zoom);
+    if (zoomFade <= 0.02) return;
+
+    const activity = this.getMagneticFieldActivity(now);
+    if (activity <= 0.01) return;
+
+    const { R, cx, cy, sp0, cp0 } = g;
+    const t = (now - this.magnetEpoch) * 0.001;
+    const alphaBase = activity * zoomFade;
+    const desktop = isDesktop();
+    const stretchX = desktop ? 0.92 : 0.74;
+    const stretchY = 1.04;
+    const shells = [1.32, 1.54, 1.78, 2.04, 2.32];
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Subtle polar cusp energy glow at North & South magnetic poles
+    const northY = cy - R * cp0 * 0.98;
+    const southY = cy + R * cp0 * 0.98;
+    for (const py of [northY, southY]) {
+      const cusp = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.42);
+      cusp.addColorStop(0, `rgba(110, 231, 255, ${(alphaBase * 0.24).toFixed(3)})`);
+      cusp.addColorStop(0.5, `rgba(14, 165, 233, ${(alphaBase * 0.1).toFixed(3)})`);
+      cusp.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      ctx.fillStyle = cusp;
+      ctx.beginPath();
+      ctx.arc(cx, py, R * 0.42, 0, TAU);
+      ctx.fill();
+    }
+
+    const sampleCount = 56;
+    const tiltShiftY = R * sp0 * 0.08;
+
+    for (let sIdx = 0; sIdx < shells.length; sIdx++) {
+      const L = shells[sIdx];
+      const shellFade = 1 - sIdx * 0.13;
+      const breathe = 1 + 0.025 * Math.sin(t * 1.4 - sIdx * 0.65);
+      const maxTheta = Math.acos(Math.sqrt(clamp(0.92 / L, 0.08, 0.96)));
+
+      for (const side of [-1, 1]) {
+        const pts = [];
+        for (let i = 0; i <= sampleCount; i++) {
+          const u = i / sampleCount;
+          const theta = -maxTheta + u * (maxTheta * 2);
+          const ct = Math.cos(theta);
+          const st = Math.sin(theta);
+          const r = L * R * breathe * ct * ct;
+          const x = cx + side * r * ct * stretchX;
+          const y = cy - r * st * stretchY + tiltShiftY * (1 - ct);
+          pts.push([x, y]);
+        }
+
+        // Soft outer luminous halo
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(alphaBase * shellFade * 0.18).toFixed(3)})`;
+        ctx.lineWidth = Math.max(3.2, 6.2 - sIdx * 0.65);
+        ctx.stroke();
+
+        // Crisp dipole field filament core
+        ctx.strokeStyle = `rgba(125, 226, 255, ${(alphaBase * shellFade * 0.54).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.9, 1.45 - sIdx * 0.1);
+        ctx.stroke();
+
+        // Traveling geomagnetic energy pulse from North to South pole
+        const pulseCenter = ((t * 0.34 + sIdx * 0.19 + (side > 0 ? 0.5 : 0)) % 1);
+        const startIdx = Math.max(0, Math.floor((pulseCenter - 0.14) * sampleCount));
+        const endIdx = Math.min(sampleCount, Math.ceil((pulseCenter + 0.14) * sampleCount));
+        if (endIdx > startIdx + 1) {
+          const pA = pts[startIdx];
+          const pB = pts[endIdx];
+          const pGrad = ctx.createLinearGradient(pA[0], pA[1], pB[0], pB[1]);
+          const pAlpha = alphaBase * shellFade * 0.72;
+          pGrad.addColorStop(0, 'rgba(186, 244, 255, 0)');
+          pGrad.addColorStop(0.5, `rgba(186, 244, 255, ${pAlpha.toFixed(3)})`);
+          pGrad.addColorStop(1, 'rgba(186, 244, 255, 0)');
+          ctx.beginPath();
+          ctx.moveTo(pA[0], pA[1]);
+          for (let i = startIdx + 1; i <= endIdx; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.strokeStyle = pGrad;
+          ctx.lineWidth = Math.max(1.8, 2.6 - sIdx * 0.2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
   drawAuroras(ctx, g, now) {
     const zoomFade = 1 - smooth(2.9, 3.9, this.view.zoom);
     if (zoomFade <= 0.02) return;
@@ -1224,16 +1330,36 @@ class GlobeEngine {
     const t = (now - this.auroraEpoch) * 0.001;
     const alphaBase = activity * zoomFade;
 
+    // Dual-pole luminous aurora ovals (Arctic North + Antarctic South)
     const bands = [
-      { baseLat: 67.5, amp: 2.8, freq: 2, speed: 0.55, hScale: 0.068, primary: true },
-      { baseLat: 71.2, amp: 2.1, freq: 3, speed: -0.42, hScale: 0.048, primary: false },
+      { baseLat: 68.5, amp: 2.6, freq: 2, speed: 0.58, hScale: 0.175, primary: true, pole: 1 },
+      { baseLat: 73.2, amp: 2.0, freq: 3, speed: -0.45, hScale: 0.13, primary: false, pole: 1 },
+      { baseLat: -69.5, amp: 2.4, freq: 2, speed: -0.52, hScale: 0.145, primary: true, pole: -1 },
+      { baseLat: -74.0, amp: 1.8, freq: 3, speed: 0.4, hScale: 0.105, primary: false, pole: -1 },
     ];
 
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
+    // Soft emerald-cyan polar crown wash at both North and South horizons
+    const northCrownY = cy - R * 0.96;
+    const southCrownY = cy + R * 0.96;
+    for (const [py, strength] of [
+      [northCrownY, 0.34],
+      [southCrownY, 0.24],
+    ]) {
+      const crown = ctx.createRadialGradient(cx, py, R * 0.05, cx, py, R * 0.52);
+      crown.addColorStop(0, `rgba(74, 255, 148, ${(alphaBase * strength).toFixed(3)})`);
+      crown.addColorStop(0.45, `rgba(34, 211, 238, ${(alphaBase * strength * 0.48).toFixed(3)})`);
+      crown.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = crown;
+      ctx.beginPath();
+      ctx.arc(cx, py, R * 0.52, 0, TAU);
+      ctx.fill();
+    }
+
     for (const band of bands) {
-      const steps = 84;
+      const steps = 96;
       const pts = [];
 
       for (let i = 0; i <= steps; i++) {
@@ -1243,7 +1369,7 @@ class GlobeEngine {
         const latDeg =
           band.baseLat +
           band.amp * Math.sin(band.freq * lam + t * band.speed) +
-          1.4 * Math.cos(5 * lam - t * 0.75);
+          1.3 * Math.cos(5 * lam - t * 0.72 * band.pole);
         const phi = latDeg * D2R;
 
         const dl = lam - lam0;
@@ -1252,7 +1378,7 @@ class GlobeEngine {
         const cdl = Math.cos(dl);
         const cosc = sp0 * sp + cp0 * cp * cdl;
 
-        if (cosc <= -0.06) {
+        if (cosc <= -0.14) {
           pts.push(null);
           continue;
         }
@@ -1260,30 +1386,41 @@ class GlobeEngine {
         const x = cx + R * cp * Math.sin(dl);
         const y = cy - R * (cp0 * sp - sp0 * cp * cdl);
         const dist = Math.hypot(x - cx, y - cy) || 1;
-        // Project curtain rays radially upward into thermosphere (stronger near polar horizon)
-        const nx = (x - cx) / dist;
-        const ny = (y - cy) / dist;
-        const shimmer =
-          0.55 +
-          0.45 * Math.sin(lam * 7 + t * 1.9 + (band.primary ? 0 : 1.7)) *
-            Math.cos(lam * 3 - t * 1.1);
-        const limbBoost = 0.65 + 0.55 * (dist / R);
-        const height = R * band.hScale * (0.45 + 0.65 * shimmer) * limbBoost;
-        const vis = smooth(-0.06, 0.18, cosc);
+        // Blend radial outward vector with vertical polar axis for towering aurora curtains
+        const rnx = (x - cx) / dist;
+        const rny = (y - cy) / dist;
+        const nx = rnx * 0.72;
+        const ny = rny * 0.72 - band.pole * 0.36;
+        const nLen = Math.hypot(nx, ny) || 1;
+        const ux = nx / nLen;
+        const uy = ny / nLen;
 
-        // Concentrate slightly more intensely over Greenland / Northern Canada / Northern Europe arc
-        const regionalPulse = 0.58 + 0.42 * Math.sin(lam * 2.0 + 0.9 + t * 0.25);
+        const wave1 = 0.5 + 0.5 * Math.sin(lam * 9 + t * 2.1 * band.pole + (band.primary ? 0 : 1.8));
+        const wave2 = 0.5 + 0.5 * Math.cos(lam * 4 - t * 1.15);
+        const shimmer = 0.35 + 0.65 * wave1 * (0.55 + 0.45 * wave2);
+        const limbBoost = 0.55 + 0.85 * Math.pow(clamp(dist / R, 0, 1), 1.35);
+        const height = R * band.hScale * (0.42 + 0.88 * shimmer) * limbBoost;
+        const vis = smooth(-0.14, 0.22, cosc);
+
+        const regionalPulse = 0.52 + 0.48 * Math.sin(lam * 2.0 + (band.pole > 0 ? 0.9 : 2.2) + t * 0.28);
+        const poleWeight = band.pole > 0 ? 1.0 : 0.78;
 
         pts.push({
           x,
           y,
-          tx: x + nx * height,
-          ty: y + ny * height - R * 0.012,
-          a: alphaBase * vis * regionalPulse * (0.5 + 0.5 * shimmer) * (band.primary ? 0.62 : 0.38),
+          tx: x + ux * height,
+          ty: y + uy * height,
+          a:
+            alphaBase *
+            vis *
+            regionalPulse *
+            poleWeight *
+            (0.45 + 0.55 * shimmer) *
+            (band.primary ? 0.78 : 0.48),
         });
       }
 
-      // Continuous glowing ribbon curtains between consecutive visible oval samples
+      // Continuous glowing emerald-to-cyan aurora ribbon curtains
       for (let i = 0; i < pts.length - 1; i++) {
         const p0 = pts[i];
         const p1 = pts[i + 1];
@@ -1298,14 +1435,14 @@ class GlobeEngine {
 
         const grad = ctx.createLinearGradient(mx, my, mtx, mty);
         if (band.primary) {
-          grad.addColorStop(0, `rgba(46, 255, 162, ${segAlpha * 0.88})`);
-          grad.addColorStop(0.42, `rgba(34, 211, 238, ${segAlpha * 0.62})`);
-          grad.addColorStop(0.8, `rgba(168, 85, 247, ${segAlpha * 0.28})`);
-          grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          grad.addColorStop(0, `rgba(74, 255, 138, ${(segAlpha * 0.92).toFixed(3)})`);
+          grad.addColorStop(0.32, `rgba(38, 240, 178, ${(segAlpha * 0.68).toFixed(3)})`);
+          grad.addColorStop(0.68, `rgba(34, 211, 238, ${(segAlpha * 0.34).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
         } else {
-          grad.addColorStop(0, `rgba(56, 239, 185, ${segAlpha * 0.68})`);
-          grad.addColorStop(0.55, `rgba(129, 140, 248, ${segAlpha * 0.42})`);
-          grad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+          grad.addColorStop(0, `rgba(110, 255, 168, ${(segAlpha * 0.72).toFixed(3)})`);
+          grad.addColorStop(0.45, `rgba(56, 224, 242, ${(segAlpha * 0.42).toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(56, 224, 242, 0)');
         }
 
         ctx.fillStyle = grad;
@@ -1317,14 +1454,27 @@ class GlobeEngine {
         ctx.closePath();
         ctx.fill();
 
-        // Crisp vertical solar-wind curtain filament streaks
-        if (i % 2 === 0 && segAlpha > 0.12) {
+        // Crisp luminous vertical aurora curtain beams
+        if (i % 2 === 0 && segAlpha > 0.1) {
           ctx.strokeStyle = grad;
-          ctx.lineWidth = band.primary ? 1.35 : 1.0;
+          ctx.lineWidth = band.primary ? 2.4 : 1.5;
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p0.tx, p0.ty);
           ctx.stroke();
+
+          if (band.primary && segAlpha > 0.24) {
+            const coreGrad = ctx.createLinearGradient(p0.x, p0.y, p0.tx, p0.ty);
+            coreGrad.addColorStop(0, `rgba(210, 255, 225, ${(segAlpha * 0.72).toFixed(3)})`);
+            coreGrad.addColorStop(0.45, `rgba(74, 255, 148, ${(segAlpha * 0.38).toFixed(3)})`);
+            coreGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+            ctx.strokeStyle = coreGrad;
+            ctx.lineWidth = 1.05;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p0.tx, p0.ty);
+            ctx.stroke();
+          }
         }
       }
     }
@@ -1493,7 +1643,13 @@ class GlobeEngine {
         return;
       }
       this.drawStarsFrame(now);
-      if (!this.idleSpin && !this.anim && !this.inertia && this.pointers.size === 0 && this.getAuroraActivity(now) > 0.01) {
+      if (
+        !this.idleSpin &&
+        !this.anim &&
+        !this.inertia &&
+        this.pointers.size === 0 &&
+        (this.getAuroraActivity(now) > 0.01 || this.getMagneticFieldActivity(now) > 0.01)
+      ) {
         this.requestRender();
       }
       this.starRaf = requestAnimationFrame(tick);
