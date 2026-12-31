@@ -416,7 +416,9 @@ class GlobeEngine {
     this.canvas.height = Math.round(this.H * this.dpr);
     this.overlayCanvas.width = Math.round(this.W * this.dpr);
     this.overlayCanvas.height = Math.round(this.H * this.dpr);
-    const fit = Math.min(this.W, this.H) * (isDesktop() ? 0.32 : 0.4);
+    const fit = isDesktop()
+      ? Math.min(this.W * 0.28, this.H * 0.36)
+      : Math.min(this.W * 0.41, this.H * 0.24);
     this.minZoom = Math.log2((fit * TAU) / 256);
     this.view.zoom = clamp(this.view.zoom, this.minZoom, MAP_CFG.maxZoom);
     this.ensureSphereSize(Math.min(this.W, this.H) * (isDesktop() ? 0.62 : 0.8) * this.dpr);
@@ -431,8 +433,10 @@ class GlobeEngine {
     return Math.min(this.W * 0.42, 560) * (1 - smooth(6.3, 7.5, z));
   }
   padTop(z = this.view.zoom) {
-    if (!isDesktop()) return 0;
-    return 76 * (1 - smooth(2.8, 4.4, z));
+    if (!isDesktop()) {
+      return -this.H * 0.12 * (1 - smooth(2.6, 4.0, z));
+    }
+    return 64 * (1 - smooth(2.8, 4.4, z));
   }
   cx() {
     return (this.W + this.padLeft()) / 2;
@@ -2313,10 +2317,10 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
     // Subtle initial intro rotation toward Americas / Colombia
     const introTimer = setTimeout(() => {
       if (engineRef.current && !engineRef.current.destroyed) {
-        engine.flyTo(
-          { lon: -74.5, lat: 6.5, zoom: Math.max(engine.minZoom + 0.15, 2.05) },
-          { duration: 1600 }
-        );
+        const targetZoom = isDesktop()
+          ? Math.max(engine.minZoom + 0.12, 2.05)
+          : engine.minZoom + 0.06;
+        engine.flyTo({ lon: -74.5, lat: 6.5, zoom: targetZoom }, { duration: 1600 });
       }
     }, 300);
 

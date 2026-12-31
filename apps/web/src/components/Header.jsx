@@ -469,12 +469,12 @@ const Header = () => {
         </AnimatePresence>
       </header>
 
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-2.5">
+      <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-2 sm:gap-2.5">
         <a
           href={INSTAGRAM_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
+          className="bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
           aria-label={t('nav.instagram')}
           title={t('nav.instagram')}
         >
@@ -484,11 +484,11 @@ const Header = () => {
           href={buildWhatsAppLink(t('nav.whatsappGreeting'))}
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-[#25D366] text-white w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
+          className="bg-[#25D366] text-white w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-lg ring-1 ring-white/30 hover:shadow-xl hover:scale-110 transition-all duration-300"
           aria-label={t('nav.whatsapp')}
           title={t('nav.whatsapp')}
         >
-          <MessageCircle className="w-6 h-6" />
+          <MessageCircle className="w-5 h-5 sm:w-6 sm:h-6" />
         </a>
       </div>
     </>
