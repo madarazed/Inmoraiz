@@ -13,13 +13,13 @@ const LanguageSwitcher = ({ language, setLanguage, idPrefix = 'desktop', useLigh
   <div
     className={`relative flex items-center gap-0.5 rounded-full border p-1 ${
       useLightSurface
-        ? 'bg-white/92 backdrop-blur-md border-slate-200/90 shadow-md'
-        : 'bg-black/55 backdrop-blur-md border-white/15 shadow-md'
+        ? 'bg-white/95 backdrop-blur-md border-slate-200/90 shadow-md'
+        : 'bg-[#0f1b2e]/85 backdrop-blur-md border-cyan-300/25 shadow-md'
     } ${className}`}
     role="group"
     aria-label="Language / Idioma"
   >
-    <Globe className={`w-3.5 h-3.5 ml-1.5 mr-1 shrink-0 ${useLightSurface ? 'text-brand-blue' : 'text-cyan-300/80'}`} />
+    <Globe className={`w-3.5 h-3.5 ml-1.5 mr-1 shrink-0 ${useLightSurface ? 'text-[#0878CE]' : 'text-cyan-300'}`} />
     {['es', 'en', 'it'].map((code) => {
       const active = language === code;
       return (
@@ -32,8 +32,8 @@ const LanguageSwitcher = ({ language, setLanguage, idPrefix = 'desktop', useLigh
                 ? 'text-white'
                 : 'text-slate-950'
               : useLightSurface
-                ? 'text-slate-600 hover:text-navy'
-                : 'text-slate-300 hover:text-white'
+                ? 'text-[#073B70]/75 hover:text-[#073B70]'
+                : 'text-slate-100 hover:text-white'
             }`}
           aria-pressed={active}
         >
@@ -66,8 +66,8 @@ const ThemeToggleButton = ({ isLight, toggleTheme, useLightSurface, t, showLabel
       showLabel ? 'px-3.5 py-1.5 text-xs font-bold' : 'w-9 h-9'
     } ${
       useLightSurface
-        ? 'bg-white/92 backdrop-blur-md border-slate-200/90 text-[#073B70] hover:bg-slate-100 shadow-md'
-        : 'bg-black/55 backdrop-blur-md border-white/15 text-amber-300 hover:bg-black/75 hover:border-cyan-400/45 shadow-md'
+        ? 'bg-white/95 backdrop-blur-md border-slate-200/90 text-[#073B70] hover:bg-slate-100 shadow-md'
+        : 'bg-[#0f1b2e]/85 backdrop-blur-md border-cyan-300/25 text-amber-300 hover:bg-[#162640] hover:border-cyan-300/50 shadow-md'
     }`}
   >
     {isLight ? (
@@ -134,8 +134,8 @@ const Header = () => {
           className={`mx-auto pointer-events-auto transition-colors duration-300 ${
             scrolled
               ? useLightSurface
-                ? 'max-w-5xl rounded-full bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-[0_14px_38px_-12px_rgba(7,59,112,0.18)] px-4 sm:px-5'
-                : 'max-w-5xl rounded-full bg-black/75 backdrop-blur-md border border-cyan-400/25 shadow-[0_16px_44px_-12px_rgba(34,211,238,0.28)] px-4 sm:px-5'
+                ? 'max-w-5xl rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-[0_14px_38px_-12px_rgba(7,59,112,0.18)] px-4 sm:px-5'
+                : 'max-w-5xl rounded-full bg-[#0c1627]/90 backdrop-blur-md border border-cyan-300/30 shadow-[0_16px_44px_-12px_rgba(34,211,238,0.28)] px-4 sm:px-5'
               : 'max-w-full bg-transparent border-0 shadow-none px-4 sm:px-8'
           }`}
         >
@@ -149,8 +149,8 @@ const Header = () => {
               className={`flex items-center gap-2 shrink-0 group transition-all duration-200 hover:scale-[1.03] ${
                 !scrolled
                   ? useLightSurface
-                    ? 'px-3 py-1 rounded-full bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-md'
-                    : 'px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 shadow-md'
+                    ? 'px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-md'
+                    : 'px-3 py-1 rounded-full bg-[#0f1b2e]/85 backdrop-blur-md border border-cyan-300/25 shadow-md'
                   : ''
               }`}
               aria-label="Inmoraiz"
@@ -163,10 +163,10 @@ const Header = () => {
                 useLightSurface
                   ? scrolled
                     ? 'bg-slate-100/90 border border-slate-200/90'
-                    : 'bg-white/92 border border-slate-200/90 backdrop-blur-md shadow-md'
+                    : 'bg-white/95 border border-slate-200/90 backdrop-blur-md shadow-md'
                   : scrolled
-                    ? 'bg-white/[0.04] border border-white/10'
-                    : 'bg-black/55 border border-white/15 backdrop-blur-md shadow-md'
+                    ? 'bg-white/[0.06] border border-cyan-300/20'
+                    : 'bg-[#0f1b2e]/85 border border-cyan-300/25 backdrop-blur-md shadow-md'
               }`}
               aria-label="Principal"
             >
@@ -178,11 +178,11 @@ const Header = () => {
                     to={link.path}
                     className={`relative z-10 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${active
                         ? useLightSurface
-                          ? 'text-[#073B70]'
-                          : 'text-cyan-300'
+                          ? 'text-white'
+                          : 'text-cyan-200'
                         : useLightSurface
-                          ? 'text-slate-600 hover:text-[#073B70]'
-                          : 'text-slate-300 hover:text-white'
+                          ? 'text-[#073B70]/80 hover:text-[#073B70]'
+                          : 'text-slate-100 hover:text-white'
                       }`}
                   >
                     {active && (
@@ -190,8 +190,8 @@ const Header = () => {
                         layoutId="header-nav-pill"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         className={`absolute inset-0 rounded-full -z-10 ${useLightSurface
-                            ? 'bg-white border border-slate-200 shadow-sm'
-                            : 'bg-cyan-400/15 border border-cyan-400/35 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
+                            ? 'bg-gradient-to-r from-[#073B70] to-[#0878CE] shadow-sm'
+                            : 'bg-cyan-400/20 border border-cyan-300/45 shadow-[0_0_18px_rgba(34,211,238,0.28)]'
                           }`}
                       />
                     )}
@@ -239,8 +239,8 @@ const Header = () => {
                       variant="outline"
                       size="sm"
                       className={`rounded-full font-semibold h-9 px-4 gap-1.5 transition-all duration-200 ${useLightSurface
-                          ? 'border-slate-300 bg-white text-[#073B70] hover:bg-slate-100'
-                          : 'border-white/20 bg-black/55 backdrop-blur-md text-white hover:bg-black/75 hover:border-cyan-400/50 shadow-md'
+                          ? 'border-slate-200/90 bg-white/95 text-[#073B70] hover:bg-slate-100 shadow-md'
+                          : 'border-cyan-300/25 bg-[#0f1b2e]/85 backdrop-blur-md text-white hover:bg-[#162640] hover:border-cyan-300/55 shadow-md'
                         }`}
                     >
                       <LogIn className={`w-3.5 h-3.5 ${useLightSurface ? 'text-[#0878CE]' : 'text-cyan-300'}`} />
@@ -322,8 +322,8 @@ const Header = () => {
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 className={`p-2 rounded-full border transition-colors ${
                   useLightSurface
-                    ? 'border-slate-200/90 bg-white/92 backdrop-blur-md shadow-md hover:bg-slate-100 text-[#073B70]'
-                    : 'border-white/15 bg-black/55 backdrop-blur-md shadow-md hover:bg-white/15 text-white'
+                    ? 'border-slate-200/90 bg-white/95 backdrop-blur-md shadow-md hover:bg-slate-100 text-[#073B70]'
+                    : 'border-cyan-300/25 bg-[#0f1b2e]/85 backdrop-blur-md shadow-md hover:bg-[#162640] text-white'
                 }`}
                 aria-expanded={mobileMenuOpen}
                 aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}

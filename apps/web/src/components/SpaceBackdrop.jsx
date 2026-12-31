@@ -54,7 +54,7 @@ function buildStars(count = 220) {
  * - Light mode: visible seamlessly behind the Earth stage (pure black space without blue haze),
  *   while light sections below the hero cover it naturally.
  */
-const SpaceBackdrop = () => {
+const SpaceBackdrop = ({ hidden = false }) => {
   const { isLight } = useTheme();
   const canvasRef = useRef(null);
   const isLightRef = useRef(isLight);
@@ -227,7 +227,11 @@ const SpaceBackdrop = () => {
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#000000]"
+      className={
+        hidden
+          ? 'hidden'
+          : 'fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#000000]'
+      }
       aria-hidden="true"
     >
       <canvas ref={canvasRef} className="w-full h-full block" />

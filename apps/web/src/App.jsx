@@ -38,7 +38,7 @@ const AppShell = ({ preloaderActive }) => {
         isLight && !isHome ? 'bg-background' : 'bg-transparent'
       }`}
     >
-      <SpaceBackdrop />
+      <SpaceBackdrop hidden={isLight && !isHome} />
       <Header />
       <main className={`relative z-10 flex-1 ${isHome ? '' : 'pt-[74px]'}`}>
         <Routes>
