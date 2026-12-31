@@ -2096,6 +2096,7 @@ class GlobeEngine {
       }
       el.classList.add('is-on');
       el.style.transform = `translate3d(${cl.x.toFixed(1)}px,${cl.y.toFixed(1)}px,0)`;
+      el.style.zIndex = Math.round(cl.y) + 500;
     });
     for (let i = ci; i < this.clusterPool.length; i++) {
       this.clusterPool[i].classList.remove('is-on');
@@ -2289,28 +2290,44 @@ const GlobeMapExplorer = ({ properties = [], hasDemoData = false, onExploreClick
         onCluster: (d) => {
           const eng = engineRef.current;
           if (!eng) return;
+          eng.stopIdleSpin();
+          setInteracted(true);
+          setSelectedId(null);
+          eng.setSelected(null);
           const items = enrichedPropsRef.current.filter((p) => d.ids.includes(p.id));
           if (!items.length) return;
           const b = [180, 90, -180, -90];
+          let sumLon = 0;
+          let sumLat = 0;
           items.forEach((p) => {
+            sumLon += p._coords.lon;
+            sumLat += p._coords.lat;
             b[0] = Math.min(b[0], p._coords.lon);
             b[1] = Math.min(b[1], p._coords.lat);
             b[2] = Math.max(b[2], p._coords.lon);
             b[3] = Math.max(b[3], p._coords.lat);
           });
           const span = Math.max(b[2] - b[0], b[3] - b[1]);
-          if (eng.view.zoom >= MAP_CFG.maxZoom - 0.5 || span < 0.0006) {
+          if (eng.view.zoom >= MAP_CFG.maxZoom - 0.5 || span < 0.0005) {
             selectProperty(items[0].id, true);
             return;
           }
-          const pad = 0.005;
-          b[0] -= pad;
-          b[1] -= pad;
-          b[2] += pad;
-          b[3] += pad;
-          eng.flyTo(eng.fit(b, 50, Math.min(MAP_CFG.maxZoom, eng.view.zoom + 2.2), 70), {
-            duration: 650,
-          });
+          const geoPad = 0.0018;
+          b[0] -= geoPad;
+          b[1] -= geoPad;
+          b[2] += geoPad;
+          b[3] += geoPad;
+          const fitted = eng.fit(b, isDesktop() ? 44 : 24, MAP_CFG.maxZoom, isDesktop() ? 70 : 120);
+          const targetZoom = clamp(
+            Math.max(fitted.zoom, eng.view.zoom + 1.8, 14.3),
+            eng.minZoom,
+            MAP_CFG.maxZoom
+          );
+          const target =
+            targetZoom > fitted.zoom + 0.15
+              ? { lon: sumLon / items.length, lat: sumLat / items.length, zoom: targetZoom }
+              : { ...fitted, zoom: targetZoom };
+          eng.flyTo(target, { duration: 680 });
         },
         onTileLoading: (loading) => setTileLoading(loading),
         onTileStatus: (status, prov) => {
