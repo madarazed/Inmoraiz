@@ -1,11 +1,11 @@
 /* Scoped styles for Inmoraiz interactive 3D Earth Globe -> Street/Satellite Map explorer */
 .ir-globe-shell {
-  background: transparent;
+  background: #000000;
 }
 
 .ir-globe-hero {
   position: relative;
-  background: transparent;
+  background: radial-gradient(90% 80% at 60% 35%, rgba(6, 182, 212, 0.12) 0%, rgba(0, 0, 0, 0.96) 58%, #000000 100%);
   color: #fff;
   overflow: hidden;
 }
@@ -119,15 +119,11 @@
   position: relative;
   height: clamp(460px, 70svh, 700px);
   overflow: hidden;
-  background: transparent;
+  background: radial-gradient(95% 85% at 50% 42%, rgba(6, 182, 212, 0.14) 0%, #030712 52%, #000000 100%);
   border-radius: 26px 26px 0 0;
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.ir-stage.is-flat {
-  background: #030712;
 }
 
 .ir-stage__stars {
@@ -137,8 +133,6 @@
   height: 100%;
   pointer-events: none;
   transition: opacity 0.4s;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
 }
 
 .ir-stage.is-flat .ir-stage__stars {
@@ -1102,14 +1096,13 @@
     pointer-events: none;
     opacity: 0.9;
     transition: opacity 0.45s;
-    background: radial-gradient(
-      ellipse 52% 62% at 24% 52%,
-      rgba(2, 6, 14, 0.62) 0%,
-      rgba(2, 6, 14, 0.34) 55%,
-      rgba(0, 0, 0, 0) 100%
+    background: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(3, 7, 18, 0.78) 32%,
+      rgba(3, 7, 18, 0.28) 54%,
+      rgba(0, 0, 0, 0) 70%
     );
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, transparent 100%);
   }
 
   .ir-globe-hero.is-mid .ir-globe-hero__scrim {
@@ -1193,38 +1186,47 @@
   }
 }
 
-/* Light-mode space globe & HUD overrides (restores full animated space backdrop inside Earth stage) */
-:root[data-theme="light"] .ir-stage {
-  background: radial-gradient(95% 85% at 50% 42%, rgba(6, 182, 212, 0.14) 0%, #030712 52%, #000000 100%);
+:root[data-theme="dark"] .ir-globe-shell,
+:root:not([data-theme="light"]) .ir-globe-shell {
+  background: transparent;
 }
 
-:root[data-theme="light"] .ir-stage__stars {
-  -webkit-mask-image: none;
-  mask-image: none;
+:root[data-theme="dark"] .ir-globe-hero,
+:root:not([data-theme="light"]) .ir-globe-hero {
+  background: transparent;
+}
+
+:root[data-theme="dark"] .ir-stage:not(.is-flat),
+:root:not([data-theme="light"]) .ir-stage:not(.is-flat) {
+  background: transparent;
+}
+
+:root[data-theme="dark"] .ir-stage.is-flat,
+:root:not([data-theme="light"]) .ir-stage.is-flat {
+  background: #030712;
+}
+
+:root[data-theme="dark"] .ir-stage:not(.is-flat) .ir-stage__stars,
+:root:not([data-theme="light"]) .ir-stage:not(.is-flat) .ir-stage__stars {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 78%, transparent 100%);
 }
 
 @media (min-width: 980px) {
-  :root[data-theme="light"] .ir-globe-shell {
-    background: #000000;
-  }
-
-  :root[data-theme="light"] .ir-globe-hero {
-    background: radial-gradient(90% 80% at 60% 35%, rgba(6, 182, 212, 0.12) 0%, rgba(0, 0, 0, 0.96) 58%, #000000 100%);
-  }
-
-  :root[data-theme="light"] .ir-globe-hero__scrim {
-    background: linear-gradient(
-      90deg,
-      rgba(0, 0, 0, 0.94) 0%,
-      rgba(3, 7, 18, 0.78) 32%,
-      rgba(3, 7, 18, 0.28) 54%,
-      rgba(0, 0, 0, 0) 70%
+  :root[data-theme="dark"] .ir-globe-hero__scrim,
+  :root:not([data-theme="light"]) .ir-globe-hero__scrim {
+    background: radial-gradient(
+      ellipse 48% 58% at 24% 52%,
+      rgba(0, 4, 12, 0.56) 0%,
+      rgba(0, 4, 12, 0.24) 55%,
+      rgba(0, 0, 0, 0) 100%
     );
-    -webkit-mask-image: none;
-    mask-image: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
   }
 }
 
+/* Light-mode HUD overrides while preserving space-globe aesthetics */
 :root[data-theme="light"] .ir-stage.is-near .ir-glass {
   background: rgba(255, 255, 255, 0.94);
   color: #0B192C;

@@ -1518,11 +1518,11 @@ class GlobeEngine {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H);
 
-    // Subtle cosmic nebula glow anchored tightly behind the Earth (never clips against hero bottom)
+    // Subtle cosmic nebula glow anchored behind the Earth
     const gcx = this.cx();
     const gcy = this.cy();
     const isLightMode = document.documentElement.getAttribute('data-theme') === 'light';
-    const nebRadius = isLightMode ? Math.max(this.W, this.H) * 0.55 : Math.min(this.W, this.H) * 0.44;
+    const nebRadius = isLightMode ? Math.max(this.W, this.H) * 0.55 : Math.min(this.W, this.H) * 0.42;
     const neb = ctx.createRadialGradient(gcx, gcy, 20, gcx, gcy, nebRadius);
     neb.addColorStop(0, isLightMode ? 'rgba(8, 120, 206, 0.16)' : 'rgba(8, 120, 206, 0.14)');
     neb.addColorStop(0.5, isLightMode ? 'rgba(18, 72, 138, 0.08)' : 'rgba(18, 72, 138, 0.05)');
@@ -1530,8 +1530,8 @@ class GlobeEngine {
     ctx.fillStyle = neb;
     ctx.fillRect(0, 0, this.W, this.H);
 
-    // Zoom warp intensity (active only during inward flight)
-    const dz = this.anim ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
+    // Zoom warp intensity (only during deep user-triggered inward flight, never during initial intro settle)
+    const dz = this.anim && this.view.zoom > this.minZoom + 0.55 ? Math.max(0, this.view.zoom - this.prevStarZoom) : 0;
     this.prevStarZoom = this.view.zoom;
     this.starWarp = clamp(this.starWarp * 0.82 + dz * 14, 0, 1);
 
@@ -1541,7 +1541,9 @@ class GlobeEngine {
     const latShift = (this.view.lat / 90) * 16;
     const zoomScale = 1 + Math.max(0, this.view.zoom - this.minZoom) * 0.055;
 
-    if (isLightMode || this.starWarp > 0.08) {
+    // In light mode, render the full starfield inside the Earth stage.
+    // In dark mode, the global animated SpaceBackdrop renders the continuous full-page universe seamlessly.
+    if (isLightMode) {
       for (let i = 0; i < this.starList.length; i++) {
         const st = this.starList[i];
         const depthFactor = st.depth === 0 ? 0.35 : st.depth === 1 ? 0.78 : 1.3;
@@ -1606,7 +1608,7 @@ class GlobeEngine {
       }
     }
 
-    // Periodic shooting stars inside the Earth stage when in light mode (dark mode uses global SpaceBackdrop)
+    // Periodic shooting stars biased to upper/right sky in light mode (dark mode uses global SpaceBackdrop)
     if (isLightMode && this.starsVisible && !this.flat) {
       if (now >= this.nextShootAt) {
         this.nextShootAt = now + 2600 + Math.random() * 2800;
