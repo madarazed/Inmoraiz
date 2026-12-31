@@ -189,8 +189,10 @@ function createCloudTexture(w = 512, h = 256) {
  * Generates a horizontally tileable procedural fBm aurora curtain texture
  * composed of fine silky vertical solar-wind striations, soft smoky clouds,
  * and an organic billowing upper silhouette (zero hard edges or spiky tips).
+ * - 'emerald': primary Oxygen emission (bright emerald-lime base -> cyan -> violet tip)
+ * - 'violet': high-altitude Nitrogen/Oxygen emission (cyan -> royal purple/violet -> subtle magenta crest)
  */
-function createAuroraTexture(w = 320, h = 144) {
+function createAuroraTexture(w = 320, h = 160, variant = 'emerald') {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -198,30 +200,39 @@ function createAuroraTexture(w = 320, h = 144) {
   if (!ctx) return c;
   const img = ctx.createImageData(w, h);
   const d = img.data;
+  const isViolet = variant === 'violet';
+  const pShift = isViolet ? 1.85 : 0;
 
   for (let px = 0; px < w; px++) {
     const ang = (px / w) * TAU;
 
     // Macro organic curtain clusters with natural dark misty gaps
-    const m1 = 0.5 + 0.5 * Math.sin(ang * 2 + 0.45);
-    const m2 = 0.5 + 0.5 * Math.cos(ang * 3 - 0.85);
-    const m3 = 0.5 + 0.5 * Math.sin(ang * 5 + 1.9);
-    const macro = Math.pow(clamp(m1 * 0.46 + m2 * 0.34 + m3 * 0.28, 0, 1), 1.35);
+    const m1 = 0.5 + 0.5 * Math.sin(ang * 2 + 0.45 + pShift);
+    const m2 = 0.5 + 0.5 * Math.cos(ang * 3 - 0.85 - pShift * 0.7);
+    const m3 = 0.5 + 0.5 * Math.sin(ang * 5 + 1.9 + pShift * 1.3);
+    const macro = Math.pow(clamp(m1 * 0.46 + m2 * 0.34 + m3 * 0.28, 0, 1), isViolet ? 1.45 : 1.3);
 
     // Fine vertical silk filaments (layered high-frequency harmonics)
-    const f1 = 0.5 + 0.5 * Math.sin(ang * 13 + 0.7);
-    const f2 = 0.5 + 0.5 * Math.sin(ang * 23 - 1.4);
-    const f3 = 0.5 + 0.5 * Math.sin(ang * 37 + 2.3);
+    const f1 = 0.5 + 0.5 * Math.sin(ang * 13 + 0.7 + pShift);
+    const f2 = 0.5 + 0.5 * Math.sin(ang * 23 - 1.4 - pShift);
+    const f3 = 0.5 + 0.5 * Math.sin(ang * 37 + 2.3 + pShift * 0.6);
     const f4 = 0.5 + 0.5 * Math.sin(ang * 59 - 0.5);
-    const filaments = 0.32 + 0.68 * Math.pow(f1 * 0.36 + f2 * 0.28 + f3 * 0.22 + f4 * 0.14, 1.15);
+    const filaments = 0.3 + 0.7 * Math.pow(f1 * 0.36 + f2 * 0.28 + f3 * 0.22 + f4 * 0.14, 1.15);
 
     // Billowing upper edge & gentle undulating lower ribbon edge
     const colTop = clamp(
-      0.56 + 0.2 * Math.sin(ang * 3 + 0.3) + 0.13 * Math.cos(ang * 7 - 1.1) + 0.08 * Math.sin(ang * 11 + 2.0),
-      0.38,
-      0.98
+      (isViolet ? 0.62 : 0.58) +
+        0.2 * Math.sin(ang * 3 + 0.3 + pShift) +
+        0.13 * Math.cos(ang * 7 - 1.1 - pShift) +
+        0.08 * Math.sin(ang * 11 + 2.0),
+      0.4,
+      0.99
     );
-    const colBase = clamp(0.05 + 0.05 * Math.sin(ang * 4 - 0.6) + 0.03 * Math.cos(ang * 9 + 1.2), 0.02, 0.15);
+    const colBase = clamp(
+      (isViolet ? 0.1 : 0.04) + 0.05 * Math.sin(ang * 4 - 0.6 + pShift) + 0.03 * Math.cos(ang * 9 + 1.2),
+      0.02,
+      0.22
+    );
     const colSpan = Math.max(0.25, colTop - colBase);
 
     for (let py = 0; py < h; py++) {
@@ -230,35 +241,54 @@ function createAuroraTexture(w = 320, h = 144) {
       const nv = (v - colBase) / colSpan;
       if (nv <= 0 || nv >= 1) continue;
 
-      // Soft feathered base fade-in -> bright emerald core -> long silky upper decay
-      const baseFade = smooth(0, 0.18, nv);
-      const topDecay = Math.pow(1 - nv, 1.75);
-      const verticalShimmer = 0.84 + 0.16 * Math.sin(ang * 19 + nv * 5.2);
+      // Soft feathered base fade-in -> bright core -> long silky upper decay
+      const baseFade = smooth(0, isViolet ? 0.24 : 0.16, nv);
+      const topDecay = Math.pow(1 - nv, isViolet ? 1.55 : 1.65);
+      const verticalShimmer = 0.84 + 0.16 * Math.sin(ang * 19 + nv * 5.2 + pShift);
 
-      // Blend fine filaments with a continuous smoky background veil
-      const density = (macro * 0.34 + macro * filaments * 0.88) * baseFade * topDecay * verticalShimmer;
-      const alpha = clamp(density * 1.15, 0, 1);
+      const density = (macro * 0.34 + macro * filaments * 0.9) * baseFade * topDecay * verticalShimmer;
+      const alpha = clamp(density * (isViolet ? 1.05 : 1.22), 0, 1);
       if (alpha <= 0.004) continue;
 
-      // Physical height-dependent emission spectrum (mint-emerald base -> vivid green -> cyan -> whisper of violet)
       let r;
       let g;
       let b;
-      if (nv < 0.28) {
-        const k = nv / 0.28;
-        r = lerp(165, 76, k);
-        g = lerp(255, 248, k);
-        b = lerp(205, 162, k);
-      } else if (nv < 0.66) {
-        const k = (nv - 0.28) / 0.38;
-        r = lerp(76, 42, k);
-        g = lerp(248, 218, k);
-        b = lerp(162, 224, k);
+      if (isViolet) {
+        // High-altitude aurora palette: cyan-teal base -> royal purple/violet -> subtle aurora magenta peak
+        if (nv < 0.32) {
+          const k = nv / 0.32;
+          r = lerp(46, 134, k);
+          g = lerp(220, 112, k);
+          b = lerp(236, 248, k);
+        } else if (nv < 0.7) {
+          const k = (nv - 0.32) / 0.38;
+          r = lerp(134, 198, k);
+          g = lerp(112, 92, k);
+          b = lerp(248, 246, k);
+        } else {
+          const k = (nv - 0.7) / 0.3;
+          r = lerp(198, 236, k);
+          g = lerp(92, 116, k);
+          b = lerp(246, 232, k);
+        }
       } else {
-        const k = (nv - 0.66) / 0.34;
-        r = lerp(42, 138, k);
-        g = lerp(218, 130, k);
-        b = lerp(224, 245, k);
+        // Primary Oxygen aurora palette: bright mint-emerald base -> vivid green -> cyan -> violet tip
+        if (nv < 0.26) {
+          const k = nv / 0.26;
+          r = lerp(172, 68, k);
+          g = lerp(255, 248, k);
+          b = lerp(206, 152, k);
+        } else if (nv < 0.62) {
+          const k = (nv - 0.26) / 0.36;
+          r = lerp(68, 42, k);
+          g = lerp(248, 214, k);
+          b = lerp(152, 234, k);
+        } else {
+          const k = (nv - 0.62) / 0.38;
+          r = lerp(42, 162, k);
+          g = lerp(214, 108, k);
+          b = lerp(234, 248, k);
+        }
       }
 
       const idx = (py * w + px) * 4;
@@ -325,7 +355,8 @@ class GlobeEngine {
     this.earthTexture = null;
     this.earthTextureZoom = 0;
     this.cloudTexture = createCloudTexture(512, 256);
-    this.auroraTexture = createAuroraTexture(320, 144);
+    this.auroraTexture = createAuroraTexture(320, 160, 'emerald');
+    this.auroraTextureViolet = createAuroraTexture(320, 160, 'violet');
     this.cloudDrift = 0.08;
     this.sphereSize = 0;
     this.sphereCanvas = document.createElement('canvas');
@@ -1420,15 +1451,18 @@ class GlobeEngine {
 
     const auroraAct = this.getAuroraActivity(now);
     const magAct = this.getMagneticFieldActivity(now);
-    const baseActivity = Math.min(1.25, Math.max(auroraAct * (1 + magAct * 0.24), magAct * 0.72));
+    const baseActivity = Math.min(1.28, Math.max(auroraAct * (1 + magAct * 0.24), magAct * 0.75));
     if (baseActivity <= 0.01) return;
 
-    const tex = this.auroraTexture;
-    if (!tex) return;
+    const texGreen = this.auroraTexture;
+    const texViolet = this.auroraTextureViolet;
+    if (!texGreen || !texViolet) return;
 
     const { R, cx, cy } = g;
-    const t = (now - this.auroraEpoch) * 0.001;
-    const cycleSec = ((now - this.auroraEpoch) / 1000) % 22;
+    const elapsedSec = (now - this.auroraEpoch) / 1000;
+    const t = elapsedSec;
+    const cycleIndex = Math.floor(elapsedSec / 22);
+    const cycleSec = elapsedSec % 22;
     const waveProg = clamp(cycleSec / 11.5, 0, 1);
     const alphaBase = baseActivity * zoomFade;
     const stormScale = 1 + magAct * 0.16;
@@ -1436,59 +1470,93 @@ class GlobeEngine {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
-    // 1. Soft reflected emerald-green atmospheric glow over polar clouds inside the Earth disc
+    // 1. Soft reflected emerald-cyan-violet atmospheric glow over polar clouds inside the Earth disc
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, TAU);
     ctx.clip();
     for (const [py, strength] of [
-      [cy - R * 0.87, 0.44],
-      [cy + R * 0.9, 0.3],
+      [cy - R * 0.86, 0.48],
+      [cy + R * 0.88, 0.34],
     ]) {
-      const groundGlow = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.56);
+      const groundGlow = ctx.createRadialGradient(cx, py, R * 0.04, cx, py, R * 0.58);
       groundGlow.addColorStop(0, `rgba(74, 255, 148, ${(alphaBase * strength).toFixed(3)})`);
-      groundGlow.addColorStop(0.45, `rgba(34, 211, 188, ${(alphaBase * strength * 0.45).toFixed(3)})`);
-      groundGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      groundGlow.addColorStop(0.45, `rgba(34, 211, 218, ${(alphaBase * strength * 0.48).toFixed(3)})`);
+      groundGlow.addColorStop(0.78, `rgba(168, 85, 247, ${(alphaBase * strength * 0.18).toFixed(3)})`);
+      groundGlow.addColorStop(1, 'rgba(168, 85, 247, 0)');
       ctx.fillStyle = groundGlow;
       ctx.beginPath();
-      ctx.arc(cx, py, R * 0.56, 0, TAU);
+      ctx.arc(cx, py, R * 0.58, 0, TAU);
       ctx.fill();
     }
     ctx.restore();
 
-    // 2. Project two counter-scrolling procedural wispy fBm curtains over North & South poles
-    const texW = tex.width;
-    const texH = tex.height;
+    // 2. Project 3 counter-scrolling multi-color procedural curtains over North & South poles
     const strips = 56;
-
     const poles = [
-      { pole: 1, baseAngle: -Math.PI / 2, spreadDeg: 46, heightScale: 0.34, strength: 1.0 },
-      { pole: -1, baseAngle: Math.PI / 2, spreadDeg: 42, heightScale: 0.27, strength: 0.82 },
+      { pole: 1, baseAngle: -Math.PI / 2, spreadDeg: 48, heightScale: 0.5, strength: 1.0 },
+      { pole: -1, baseAngle: Math.PI / 2, spreadDeg: 44, heightScale: 0.4, strength: 0.84 },
     ];
 
     const layers = [
-      { speed: 0.018, phase: 0.12, hMul: 1.16, rInset: 0.85, alphaMul: 0.62, repeat: 0.85 },
-      { speed: -0.026, phase: 0.57, hMul: 0.94, rInset: 0.89, alphaMul: 0.88, repeat: 1.15 },
+      // Tall ethereal high-altitude violet/cyan/magenta crown floating above the green
+      {
+        tex: texViolet,
+        speed: 0.015,
+        phase: 0.23,
+        hMul: 1.24,
+        rInset: 0.93,
+        alphaMul: 0.64,
+        repeat: 0.92,
+      },
+      // Broad emerald-cyan veil hugging the polar cap / Greenland
+      {
+        tex: texGreen,
+        speed: 0.02,
+        phase: 0.11,
+        hMul: 1.06,
+        rInset: 0.87,
+        alphaMul: 0.68,
+        repeat: 0.85,
+      },
+      // Crisp counter-scrolling foreground emerald-cyan silk filaments
+      {
+        tex: texGreen,
+        speed: -0.028,
+        phase: 0.58,
+        hMul: 0.94,
+        rInset: 0.92,
+        alphaMul: 0.94,
+        repeat: 1.12,
+      },
     ];
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
     for (const cfg of poles) {
-      const spreadRad = cfg.spreadDeg * D2R;
+      // Dynamically reposition each polar aurora arc per cycle + gentle organic drift
+      const dynamicCenterDeg =
+        Math.sin(cycleIndex * 2.15 + cfg.pole * 1.1) * 11.5 + Math.sin(t * 0.22 * cfg.pole) * 4.2;
+      const spreadDeg = cfg.spreadDeg + Math.cos(cycleIndex * 1.7 + cfg.pole) * 5;
+      const spreadRad = spreadDeg * D2R;
+      const centerAngle = cfg.baseAngle + dynamicCenterDeg * D2R;
       const arcLen = R * spreadRad * 2;
-      const stripW = (arcLen / strips) * 1.38;
+      const stripW = (arcLen / strips) * 1.4;
 
       for (const layer of layers) {
-        const scroll = ((t * layer.speed * cfg.pole + layer.phase) % 1 + 1) % 1;
+        const tex = layer.tex;
+        const texW = tex.width;
+        const texH = tex.height;
+        const scroll = ((t * layer.speed * cfg.pole + layer.phase + cycleIndex * 0.17) % 1 + 1) % 1;
 
         for (let i = 0; i < strips; i++) {
-          const frac = (i + 0.5) / strips; // 0 .. 1
-          const normPos = frac * 2 - 1; // -1 .. +1
-          const angle = cfg.baseAngle + normPos * spreadRad;
+          const frac = (i + 0.5) / strips;
+          const normPos = frac * 2 - 1;
+          const angle = centerAngle + normPos * spreadRad;
 
           // Smooth Gaussian taper at left & right edges -> zero hard cutoffs
-          const edgeFade = Math.pow(Math.max(0, Math.cos(normPos * Math.PI * 0.5)), 1.65);
+          const edgeFade = Math.pow(Math.max(0, Math.cos(normPos * Math.PI * 0.5)), 1.55);
           if (edgeFade <= 0.015) continue;
 
           // Traveling wave ignition across the polar arc
@@ -1496,25 +1564,30 @@ class GlobeEngine {
             auroraAct > 0.01
               ? Math.sin(clamp((waveProg * 1.38 - frac * 0.38) * Math.PI, 0, Math.PI))
               : 1;
-          const ignition = Math.max(magAct * 0.78, Math.pow(Math.max(0, waveEnv), 0.65));
+          const ignition = Math.max(magAct * 0.8, Math.pow(Math.max(0, waveEnv), 0.65));
 
           const stripAlpha = alphaBase * cfg.strength * layer.alphaMul * edgeFade * ignition;
           if (stripAlpha <= 0.012) continue;
 
-          // Anchor slightly inside the polar cap so curtains wrap naturally over Greenland / Arctic ice
-          const radialOffset = R * (layer.rInset + 0.09 * Math.abs(normPos));
+          const radialOffset = R * (layer.rInset + 0.08 * Math.abs(normPos));
           const bx = cx + Math.cos(angle) * radialOffset;
           const by = cy + Math.sin(angle) * radialOffset;
 
-          // Blend polar vertical direction with radial normal so curtains rise gracefully into space
-          const tiltAngle = normPos * spreadRad * 0.56 * cfg.pole + (cfg.pole < 0 ? Math.PI : 0);
+          // Rise smoothly upward from the polar limb with organic zonal height waves
+          const tiltAngle =
+            (normPos * spreadRad + dynamicCenterDeg * D2R * 0.35) * 0.54 * cfg.pole +
+            (cfg.pole < 0 ? Math.PI : 0);
+          const heightWave =
+            0.84 +
+            0.16 * Math.sin(t * 1.05 + frac * 7.5 + cfg.pole) +
+            0.09 * Math.cos(t * 0.7 - frac * 12);
           const curtainH =
             R *
             cfg.heightScale *
             layer.hMul *
             stormScale *
-            (0.76 + 0.24 * edgeFade) *
-            (0.92 + 0.08 * Math.sin(t * 1.2 + frac * 9));
+            (0.72 + 0.28 * edgeFade) *
+            heightWave;
 
           const uTex = ((frac * layer.repeat + scroll) % 1 + 1) % 1;
           const srcX = Math.floor(uTex * (texW - 3));
